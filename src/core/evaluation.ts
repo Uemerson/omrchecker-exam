@@ -340,7 +340,7 @@ export function evaluateConcatenatedResponse(
     const marked = concatenatedResponse[question];
     score += evaluationConfig.matchAnswerForQuestion(score, question, marked);
   }
-  return { score: Math.round(score * 100) / 100, explanation: evaluationConfig.explanation_rows };
+  return { score: Math.round(score * 10000) / 10000, explanation: evaluationConfig.explanation_rows };
 }
 
 export type { TuningConfig };
