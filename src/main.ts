@@ -12,7 +12,14 @@ import {
   parseAnswerKey,
   parseExamText,
 } from "./exam";
-import { loadAnswerKey, loadStoredExam, saveAnswerKey, saveStoredExam } from "./exam/store";
+import {
+  loadAnswerKey,
+  loadMaxScore,
+  loadStoredExam,
+  saveAnswerKey,
+  saveMaxScore,
+  saveStoredExam,
+} from "./exam/store";
 import type { GeneratedExam } from "./exam";
 import type { Cv, Mat, ProcessResult, TemplateJson } from "./types";
 
@@ -69,6 +76,7 @@ interface State {
   pendingName?: string;
   /** True when a sample / third-party template replaced the platform sheet. */
   override?: boolean;
+  lastMaxScore?: number;
 }
 
 const state: State = {};
@@ -85,13 +93,6 @@ function examStatus(message: string, kind: "ok" | "err" | "warn" | "" = "") {
   if (!el) return;
   el.textContent = message;
   el.className = `status ${kind}`;
-}
-
-function setSheetLabel(text: string, kind: "ok" | "warn" = "ok") {
-  const el = document.querySelector("#current-exam");
-  if (!el) return;
-  el.textContent = text;
-  el.className = `current-exam ${kind}`;
 }
 
 function showTab(name: "generate" | "correct") {
@@ -283,7 +284,8 @@ async function onGenerateExam() {
 function refreshRunState() {
   const runButton = document.querySelector("#run") as HTMLButtonElement | null;
   const key = (document.querySelector("#key-input") as HTMLTextAreaElement | null)?.value ?? "";
-  if (runButton) runButton.disabled = !state.cv || !key.trim();
+  const hasImage = Boolean(state.pendingImage);
+  if (runButton) runButton.disabled = !state.cv || !key.trim() || !hasImage;
 }
 
 /**
@@ -305,9 +307,15 @@ async function processorEngine(): Promise<OmrEngine> {
   const questionCount = key.length;
   saveAnswerKey(keyText);
 
+  const maxInput = $("#max-score") as HTMLInputElement;
+  const parsedMax = parseFloat(maxInput.value);
+  const maxScore = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : questionCount;
+  state.lastMaxScore = maxScore;
+  saveMaxScore(maxInput.value);
+
   const template = buildTemplateFromCounts(Array.from({ length: questionCount }, () => 5));
   const marker = await createMarkerBlob();
-  const evaluation = buildEvaluation(questionCount, key);
+  const evaluation = buildEvaluation(questionCount, key, maxScore);
 
   state.engine = await OmrEngine.create({
     cv,
@@ -315,7 +323,6 @@ async function processorEngine(): Promise<OmrEngine> {
     evaluation: evaluation as any,
     resolveAsset: () => sourceToGrayMat(cv, marker),
   });
-  setSheetLabel(`Cartão de ${questionCount} questão(ões) · com gabarito`);
   return state.engine;
 }
 
@@ -341,7 +348,12 @@ function renderResult(result: ProcessResult) {
     canvas.classList.remove("hidden");
   }
 
-  scoreEl.textContent = result.score !== undefined ? `Nota: ${result.score}` : "";
+  const round2 = (value: number) => Math.round(value * 100) / 100;
+  const max = state.lastMaxScore;
+  scoreEl.textContent =
+    result.score !== undefined
+      ? `Nota: ${round2(result.score)}${max ? ` / ${round2(max)}` : ""}`
+      : "";
   scoreEl.classList.toggle("hidden", result.score === undefined);
 
   output.textContent = JSON.stringify(
@@ -498,12 +510,16 @@ function buildUi() {
                 <textarea id="key-input" rows="6" spellcheck="false" placeholder="A,B,C,D,E,ACE,..."></textarea>
               </label>
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
+              <label class="field">Nota máxima <input id="max-score" type="number" min="0" step="0.1" placeholder="10"></label>
+              <p class="hint">Em branco = 1 ponto por questão (nota máxima = nº de questões).</p>
               <label class="file">foto do cartão <input type="file" id="f-image" accept="image/*"></label>
-              <label class="file">câmera <input type="file" id="f-camera" accept="image/*" capture="environment"></label>
+              <div class="row">
+                <button id="camera-open" class="ghost">Abrir câmera</button>
+              </div>
+              <input type="file" id="f-camera" accept="image/*" capture="environment" class="hidden">
               <div class="row">
                 <button id="run" disabled>Processar</button>
               </div>
-              <div class="current-exam" id="current-exam">Envie a foto do cartão para começar.</div>
               <div class="status" id="status">Carregando OpenCV.js (~10 MB)...</div>
             </section>
 
@@ -520,6 +536,17 @@ function buildUi() {
           </div>
         </div>
       </section>
+
+      <div id="camera-modal" class="modal hidden">
+        <div class="modal-card">
+          <video id="camera-video" autoplay playsinline muted></video>
+          <div class="row">
+            <button id="camera-shot">Tirar foto</button>
+            <button id="camera-close" class="ghost">Cancelar</button>
+          </div>
+          <div class="status" id="camera-status"></div>
+        </div>
+      </div>
     </main>
   `;
 
@@ -546,6 +573,12 @@ function buildUi() {
   const keyInput = $("#key-input") as HTMLTextAreaElement;
   keyInput.oninput = () => {
     state.override = false;
+    try {
+      const count = parseAnswerKey(keyInput.value).length;
+      ($("#max-score") as HTMLInputElement).placeholder = String(count);
+    } catch {
+      /* keep previous placeholder */
+    }
     refreshRunState();
   };
 
@@ -553,11 +586,65 @@ function buildUi() {
     if (!file) return;
     state.pendingImage = file;
     state.pendingName = file.name;
+    refreshRunState();
   };
   ($("#f-image") as HTMLInputElement).onchange = (e) =>
     setImage((e.target as HTMLInputElement).files?.[0]);
   ($("#f-camera") as HTMLInputElement).onchange = (e) =>
     setImage((e.target as HTMLInputElement).files?.[0]);
+
+  let cameraStream: MediaStream | null = null;
+  const video = $("#camera-video") as HTMLVideoElement;
+  const modal = $("#camera-modal") as HTMLElement;
+  const cameraStatus = $("#camera-status") as HTMLElement;
+
+  const closeCamera = () => {
+    modal.classList.add("hidden");
+    video.srcObject = null;
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+  };
+
+  ($("#camera-open") as HTMLButtonElement).onclick = async () => {
+    cameraStatus.textContent = "";
+    modal.classList.remove("hidden");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Câmera não suportada");
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      video.srcObject = cameraStream;
+    } catch (error) {
+      console.warn("[camera]", error);
+      closeCamera();
+      // Fallback: native camera/file picker (works over plain http on phones).
+      ($("#f-camera") as HTMLInputElement).click();
+    }
+  };
+
+  ($("#camera-close") as HTMLButtonElement).onclick = () => closeCamera();
+
+  ($("#camera-shot") as HTMLButtonElement).onclick = async () => {
+    if (!video.videoWidth || !video.videoHeight) {
+      cameraStatus.textContent = "A câmera ainda não está pronta.";
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92),
+    );
+    if (!blob) {
+      cameraStatus.textContent = "Não foi possível capturar a foto.";
+      return;
+    }
+    setImage(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+    closeCamera();
+    status("Foto capturada. Clique em Processar.", "ok");
+  };
 
   ($("#run") as HTMLButtonElement).onclick = () => void processPending();
 
@@ -632,6 +719,8 @@ async function main() {
 
     const key = loadAnswerKey();
     if (key) ($("#key-input") as HTMLTextAreaElement).value = key;
+    const maxScore = loadMaxScore();
+    if (maxScore) ($("#max-score") as HTMLInputElement).value = maxScore;
     refreshRunState();
   } catch (error) {
     status(`Falha ao carregar OpenCV.js: ${(error as Error).message}`, "err");

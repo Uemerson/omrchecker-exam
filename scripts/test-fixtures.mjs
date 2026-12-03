@@ -82,6 +82,16 @@ try {
   console.log("após reload →", afterReload.status, "| nota:", afterReload.score);
   if (afterReload.score !== 10) failures.push(`após reload: esperado 10, obtido ${afterReload.score}`);
 
+  // Max score: 10 questions with max 100 -> 10 points per question.
+  await page.fill("#max-score", "100");
+  const full100 = await processImage("teste/exemplo/cartao-completo.png");
+  console.log("nota máxima 100 (todas certas) →", full100.score);
+  if (full100.score !== 100) failures.push(`nota máxima 100: esperado 100, obtido ${full100.score}`);
+  const one100 = await processImage("teste/exemplo/cartao-uma-correta.png");
+  console.log("nota máxima 100 (1 certa) →", one100.score);
+  if (one100.score !== 10) failures.push(`nota máxima 100 com 1 certa: esperado 10, obtido ${one100.score}`);
+  await page.fill("#max-score", "");
+
   // The key is required: it also defines how many questions to read.
   await page.fill("#key-input", "");
   const disabled = await page.locator("#run").isDisabled();

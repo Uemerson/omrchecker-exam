@@ -73,3 +73,13 @@ export function saveAnswerKey(key: string): void {
 export function loadAnswerKey(): string {
   return readItem(ANSWER_KEY) ?? "";
 }
+
+const MAX_SCORE = "omrchecker.maxscore.v1";
+
+export function saveMaxScore(value: string): void {
+  writeItem(MAX_SCORE, value);
+}
+
+export function loadMaxScore(): string {
+  return readItem(MAX_SCORE) ?? "";
+}

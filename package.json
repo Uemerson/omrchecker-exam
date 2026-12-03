@@ -15,10 +15,11 @@
     "typecheck": "tsc --noEmit",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:exam": "node scripts/exam-smoke.mjs",
-    "test": "npm run test:browser && npm run test:exam && npm run test:fixtures",
+    "test": "npm run test:browser && npm run test:exam && npm run test:fixtures && npm run test:camera",
     "fixtures": "node scripts/make-fixtures.mjs",
     "test:fixtures": "node scripts/test-fixtures.mjs",
-    "fixtures:set": "node scripts/make-set.mjs"
+    "fixtures:set": "node scripts/make-set.mjs",
+    "test:camera": "node scripts/test-camera.mjs"
   },
   "dependencies": {
     "@techstark/opencv-js": "4.12.0-release.1",

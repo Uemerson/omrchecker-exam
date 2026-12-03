@@ -101,7 +101,13 @@ export function buildTemplate(optionCounts: number[], layout: SheetLayout): Temp
   } as unknown as TemplateJson;
 }
 
-export function buildEvaluation(questionCount: number, answerKey: string[]): unknown {
+export function buildEvaluation(
+  questionCount: number,
+  answerKey: string[],
+  maxScore?: number,
+): unknown {
+  const total = maxScore && maxScore > 0 ? maxScore : questionCount;
+  const perQuestion = questionCount > 0 ? total / questionCount : 0;
   return {
     source_type: "custom",
     options: {
@@ -110,7 +116,7 @@ export function buildEvaluation(questionCount: number, answerKey: string[]): unk
       should_explain_scoring: true,
     },
     marking_schemes: {
-      DEFAULT: { correct: 1, incorrect: 0, unmarked: 0 },
+      DEFAULT: { correct: perQuestion, incorrect: 0, unmarked: 0 },
     },
   };
 }

@@ -78,8 +78,12 @@ O cartão-resposta termina com 4 marcadores de canto e uma grade de **5 bolhas p
 (A–E). Na aba **2 · Corrigir cartão**:
 
 1. cole o gabarito (`A,C,ACE,...`) — ele define o número de questões;
-2. envie a foto ou use a câmera;
-3. clique em **Processar**.
+2. (opcional) informe a **nota máxima** — em branco, vale 1 ponto por questão;
+3. envie a foto ou use a câmera;
+4. clique em **Processar**.
+
+Exemplo: 10 questões com nota máxima 10 → 1 ponto por questão. Nota máxima 100 → 10 pontos
+por questão. A nota aparece como `Nota: 85 / 100`.
 
 O leitor monta o template a partir do gabarito e amostra as bolhas do cartão.
 
