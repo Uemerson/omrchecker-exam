@@ -25,9 +25,11 @@ sozinho — não é preciso que a prova tenha sido gerada na mesma sessão nem c
 **Provas grandes:** cada folha de cartão comporta **250 questões**. Acima disso o PDF traz
 várias folhas (ex.: 260 → folha 1 com 250 e folha 2 com 10; 2.094 → 9 folhas).
 
-No corretor, **selecione vários arquivos de uma vez**: eles são atribuídos em ordem (folha 1, 2, …)
-e o total é somado automaticamente. Se enviar um arquivo por vez, ele vai para a próxima folha
-ainda não processada. Use as setas **‹ ›** no resultado para revisar cada folha processada.
+No corretor, **selecione vários arquivos de uma vez**: cada imagem é identificada pelo conteúdo
+(comparando as respostas com as fatias do gabarito), então **a ordem não importa**. O total é
+somado automaticamente. Se um cartão tiver menos de 60% de acertos, a identificação fica ambígua
+e o app usa a próxima folha ainda não processada. Use as setas **‹ ›** no resultado para revisar
+cada folha processada.
 
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 

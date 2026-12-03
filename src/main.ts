@@ -138,6 +138,7 @@ interface State {
   /** True when a sample / third-party template replaced the platform sheet. */
   override?: boolean;
   lastMaxScore?: number;
+  lastChunk?: number;
   currentSheet?: { index: number; score: number; max: number };
   sheetScores?: Map<number, { score: number; max: number }>;
   history?: DisplayEntry[];
@@ -388,6 +389,7 @@ async function processorEngine(sheetNumber = 1): Promise<OmrEngine> {
   const sheetMax = (maxScore * chunk) / total;
 
   state.lastMaxScore = sheetMax;
+  state.lastChunk = chunk;
   state.currentSheet = { index: sheetNumber, score: 0, max: sheetMax };
 
   const template = buildTemplateFromCounts(Array.from({ length: chunk }, () => 5));
@@ -516,64 +518,71 @@ function pushHistory(entry: DisplayEntry) {
   renderEntry(entry);
 }
 
-async function processOne(file: File, sheetNumber: number): Promise<void> {
+interface SheetRead {
+  sheet: number;
+  start: number;
+  chunk: number;
+  max: number;
+  result: ProcessResult;
+  png: string | null;
+  debug: unknown;
+}
+
+async function readForSheet(file: File, sheetNumber: number): Promise<SheetRead> {
   const cv = state.cv!;
   const mat = await sourceToGrayMat(cv, file, 2400);
-  const started = performance.now();
   try {
     const engine = await processorEngine(sheetNumber);
     const result = engine.processMat(mat, file.name);
-    if (state.currentSheet && result.score !== undefined) {
-      state.currentSheet.score = result.score;
-      if (!state.sheetScores) state.sheetScores = new Map();
-      state.sheetScores.set(state.currentSheet.index, {
-        score: result.score,
-        max: state.currentSheet.max,
-      });
-    }
     const png =
       result.finalMarked && !result.finalMarked.empty()
         ? matToDataUrl((engine as any).cv, result.finalMarked)
         : null;
     result.finalMarked?.delete();
-
-    (window as any).__result = result.concatenated;
-    (window as any).__score = result.score;
-    (window as any).__debug = (engine as any).imageInstanceOps.lastDebug;
-    (window as any).__png = png;
-
-    pushHistory({
-      sheet: state.currentSheet?.index ?? 1,
-      start: ((state.currentSheet?.index ?? 1) - 1) * QUESTIONS_PER_SHEET,
+    return {
+      sheet: sheetNumber,
+      start: (sheetNumber - 1) * QUESTIONS_PER_SHEET,
+      chunk: state.lastChunk ?? 0,
+      max: state.lastMaxScore ?? 0,
+      result,
       png,
-      score: result.score,
-      max: state.lastMaxScore,
-      concatenated: result.concatenated,
-      response: result.response,
-      multiMarked: result.multiMarked,
-      error: result.error,
-      explanation: result.explanation,
-    });
-
-    if (result.error) {
-      status(result.error, "err");
-    } else {
-      const multi = result.multiMarked ? " · atenção: campo com múltiplas marcações" : "";
-      status(
-        `OK — ${Object.keys(result.concatenated).length} campos lidos${multi}`,
-        result.multiMarked ? "warn" : "ok",
-      );
-    }
-    console.log("RESULT", JSON.stringify(result.concatenated));
-    if (!result.error) {
-      status(
-        `Processado em ${Math.round(performance.now() - started)} ms`,
-        "ok",
-      );
-    }
+      debug: (engine as any).imageInstanceOps.lastDebug,
+    };
   } finally {
     mat.delete();
   }
+}
+
+function commitRead(read: SheetRead, started: number): void {
+  if (!state.sheetScores) state.sheetScores = new Map();
+  if (read.result.score !== undefined) {
+    state.sheetScores.set(read.sheet, { score: read.result.score, max: read.max });
+  }
+
+  (window as any).__result = read.result.concatenated;
+  (window as any).__score = read.result.score;
+  (window as any).__debug = read.debug;
+  (window as any).__png = read.png;
+
+  pushHistory({
+    sheet: read.sheet,
+    start: read.start,
+    png: read.png,
+    score: read.result.score,
+    max: read.max,
+    concatenated: read.result.concatenated,
+    response: read.result.response,
+    multiMarked: read.result.multiMarked,
+    error: read.result.error,
+    explanation: read.result.explanation,
+  });
+
+  if (read.result.error) {
+    status(read.result.error, "err");
+    return;
+  }
+  console.log("RESULT", JSON.stringify(read.result.concatenated));
+  status(`Processado em ${Math.round(performance.now() - started)} ms`, "ok");
 }
 
 function nextUnprocessedSheet(pages: number): number {
@@ -582,6 +591,46 @@ function nextUnprocessedSheet(pages: number): number {
     if (!done.has(sheet)) return sheet;
   }
   return pages;
+}
+
+function chunkSizeFor(sheet: number, total: number): number {
+  return Math.min(QUESTIONS_PER_SHEET, total - (sheet - 1) * QUESTIONS_PER_SHEET);
+}
+
+/**
+ * Without a selector, a sheet sent alone must be identified by its content:
+ * read it once per distinct layout and compare the answers with every key
+ * slice of that size.
+ */
+async function identifySheet(file: File, key: string[], pages: number): Promise<SheetRead | null> {
+  const bySize = new Map<number, number[]>();
+  for (let sheet = 1; sheet <= pages; sheet += 1) {
+    const size = chunkSizeFor(sheet, key.length);
+    const list = bySize.get(size) ?? [];
+    list.push(sheet);
+    bySize.set(size, list);
+  }
+
+  let best: { read: SheetRead; matches: number; size: number; sheet: number } | null = null;
+  for (const [size, sheets] of bySize) {
+    const read = await readForSheet(file, sheets[0]);
+    for (const sheet of sheets) {
+      const start = (sheet - 1) * QUESTIONS_PER_SHEET;
+      let matches = 0;
+      for (let i = 0; i < size; i += 1) {
+        if (read.result.concatenated[`q${i + 1}`] === key[start + i]) matches += 1;
+      }
+      if (!best || matches > best.matches) {
+        best = { read, matches, size, sheet };
+      }
+    }
+  }
+
+  if (!best || best.matches / best.size < 0.6) return null;
+  if (best.sheet === best.read.sheet) return best.read;
+  // The identification read was scored against another sheet's key slice,
+  // so read it again with the sheet that actually matches.
+  return readForSheet(file, best.sheet);
 }
 
 async function processPending() {
@@ -593,15 +642,16 @@ async function processPending() {
   const runBtn = $("#run") as HTMLButtonElement;
   state.busy = true;
   runBtn.disabled = true;
+  const started = performance.now();
 
   try {
-    let total = 0;
+    let key: string[] = [];
     try {
-      total = parseAnswerKey(($("#key-input") as HTMLTextAreaElement).value).length;
+      key = parseAnswerKey(($("#key-input") as HTMLTextAreaElement).value);
     } catch {
       /* invalid key is reported by the engine */
     }
-    const pages = Math.max(1, Math.ceil(total / QUESTIONS_PER_SHEET));
+    const pages = Math.max(1, Math.ceil(key.length / QUESTIONS_PER_SHEET));
     const batch = files.length > 1 && pages > 1;
 
     if (batch) {
@@ -612,9 +662,15 @@ async function processPending() {
 
     const limit = batch ? Math.min(files.length, pages) : files.length;
     for (let i = 0; i < limit; i += 1) {
-      const sheetNumber = batch ? i + 1 : pages > 1 ? nextUnprocessedSheet(pages) : 1;
       if (limit > 1) status(`Processando ${i + 1} de ${limit}...`);
-      await processOne(files[i], sheetNumber);
+
+      // Identify by content first: the file picker does not guarantee sheet order.
+      let read = key.length > 0 && pages > 1 ? await identifySheet(files[i], key, pages) : null;
+      if (!read) {
+        const sheet = batch ? i + 1 : pages > 1 ? nextUnprocessedSheet(pages) : 1;
+        read = await readForSheet(files[i], sheet);
+      }
+      commitRead(read, started);
     }
 
     if (limit > 1) {
