@@ -41,26 +41,75 @@ const SAMPLES = [
   },
 ] as const;
 
-const DEFAULT_QUESTIONS = `? Quais são números primos?
-A) 2
-B) 4
-C) 7
-D) 9
-E) 11
+const EXAMPLE_QUESTIONS = `? Qual é a capital da Alemanha?
+A) Viena
+B) Berlim
+C) Munique
+D) Frankfurt
+E) Hamburgo
+! CORRETAS: B
+? Quais são os números ímpares?
+A) 3
+B) 8
+C) 11
+D) 14
+E) 17
 ! CORRETAS: A, C, E
-? Qual é a capital do Brasil?
-A) Rio de Janeiro
-B) São Paulo
-C) Brasília
-D) Salvador
-E) Recife
+? Quanto é 18 x 5?
+A) 80
+B) 85
+C) 90
+D) 95
+E) 100
 ! CORRETAS: C
-? Quanto é 7 x 8?
-A) 54
-B) 56
-C) 48
-D) 64
-E) 42
+? Qual é o maior animal do planeta?
+A) Elefante africano
+B) Tubarão-branco
+C) Baleia-azul
+D) Girafa
+E) Orca
+! CORRETAS: C
+? Quais são países da América do Sul?
+A) Peru
+B) México
+C) Uruguai
+D) Colômbia
+E) Espanha
+! CORRETAS: A, C, D
+? Qual é a capital do Canadá?
+A) Toronto
+B) Vancouver
+C) Montreal
+D) Ottawa
+E) Quebec
+! CORRETAS: D
+? Quanto é 144 dividido por 8?
+A) 16
+B) 18
+C) 20
+D) 22
+E) 24
+! CORRETAS: B
+? Quem escreveu O Pequeno Príncipe?
+A) Victor Hugo
+B) Antoine de Saint-Exupéry
+C) Júlio Verne
+D) Charles Dickens
+E) Machado de Assis
+! CORRETAS: B
+? Quais destes são continentes?
+A) África
+B) Groenlândia
+C) Europa
+D) Ásia
+E) Caribe
+! CORRETAS: A, C, D
+? Qual é o símbolo químico da prata?
+A) Au
+B) Ag
+C) Pt
+D) Pb
+E) Fe
 ! CORRETAS: B`;
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -468,6 +517,9 @@ function buildUi() {
               <option value="2">2 colunas (meia largura)</option>
             </select>
           </label>
+          <div class="row">
+            <button id="exam-sample" class="ghost">Preencher questões de exemplo</button>
+          </div>
           <label class="field">Questões <textarea id="exam-questions" rows="12" spellcheck="false"></textarea></label>
           <div class="row">
             <button id="exam-generate">Gerar PDF</button>
@@ -532,13 +584,18 @@ function buildUi() {
     </main>
   `;
 
-  ($("#exam-questions") as HTMLTextAreaElement).value = DEFAULT_QUESTIONS;
+  ($("#exam-questions") as HTMLTextAreaElement).value = EXAMPLE_QUESTIONS;
 
   document.querySelectorAll<HTMLElement>("[data-tab]").forEach((button) => {
     button.onclick = () => showTab(button.dataset.tab as "generate" | "correct");
   });
 
   ($("#exam-generate") as HTMLButtonElement).onclick = () => void onGenerateExam();
+
+  ($("#exam-sample") as HTMLButtonElement).onclick = () => {
+    ($("#exam-questions") as HTMLTextAreaElement).value = EXAMPLE_QUESTIONS;
+    examStatus("Questões de exemplo preenchidas.", "ok");
+  };
 
   ($("#gabarito-copy") as HTMLButtonElement).onclick = async () => {
     const out = $("#gabarito-out") as HTMLTextAreaElement;
@@ -663,7 +720,7 @@ function buildUi() {
     const merged: ExamFormValues = {
       title: values.title ?? "Prova",
       instructions: values.instructions ?? "",
-      questions: values.questions ?? DEFAULT_QUESTIONS,
+      questions: values.questions ?? EXAMPLE_QUESTIONS,
       students: values.students ?? "",
       answerKey: values.answerKey ?? "",
       blankSheets: values.blankSheets ?? 1,
