@@ -1,16 +1,21 @@
 /**
- * Reproduces exactly the manual flow a user follows with the generated card:
- *   1. load teste/template.json, evaluation.json and marker.png
- *   2. upload teste/cartao-completo.png    -> expect score 10
- *   3. upload teste/cartao-uma-correta.png -> expect score 1
+ * Reproduces the user flow for the generated answer sheet:
+ *   1. open the "Corrigir cartão" tab
+ *   2. type the answer key (no need to generate the exam in the same session)
+ *   3. upload teste/cartao-completo.png    -> expect score 10
+ *   4. upload teste/cartao-uma-correta.png -> expect score 1
+ *   5. reload the page (key persists) and read again -> expect 10
  *
  * Usage: npm run test:fixtures   (requires `npm run fixtures` first)
  */
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const PORT = 4188;
+const KEY = readFileSync("teste/gabarito.txt", "utf8").replace(/[\s,;]+/g, "");
+
 const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
   stdio: "ignore",
 });
@@ -37,7 +42,7 @@ async function processImage(path) {
     window.__score = undefined;
   });
   await page.setInputFiles("#f-image", path);
-  await sleep(600);
+  await sleep(400);
   await page.locator("#run").click();
   await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 120000 });
   await sleep(200);
@@ -52,17 +57,9 @@ try {
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.waitForFunction(() => window.__cvReady === true, null, { timeout: 180000 });
 
-  await page.setInputFiles("#f-template", "teste/template.json");
-  await sleep(400);
-  await page.setInputFiles("#f-evaluation", "teste/evaluation.json");
-  await sleep(400);
-  await page.setInputFiles("#f-marker", "teste/marker.png");
-  await page.waitForFunction(
-    () => (document.querySelector("#status")?.textContent ?? "").includes("Template próprio carregado"),
-    null,
-    { timeout: 30000 },
-  );
-  console.log("template/evaluation/marker carregados");
+  await page.locator('[data-tab="correct"]').click();
+  await page.fill("#key-input", KEY);
+  console.log("gabarito informado:", KEY);
 
   const complete = await processImage("teste/cartao-completo.png");
   console.log("cartao-completo  →", complete.status, "| nota:", complete.score);
@@ -72,6 +69,25 @@ try {
   console.log("cartao-uma-correta →", one.status, "| nota:", one.score);
   if (one.score !== 1) failures.push(`cartao-uma-correta: esperado 1, obtido ${one.score}`);
   if (one.result?.q2 !== "") failures.push(`q2 deveria estar vazia, veio '${one.result?.q2}'`);
+
+  // The key is stored: a reload must be enough to keep grading.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__cvReady === true, null, { timeout: 120000 });
+  const restoredKey = await page.inputValue("#key-input");
+  if (restoredKey.replace(/[\s,;]+/g, "") !== KEY) {
+    failures.push(`gabarito não restaurado após reload ('${restoredKey}')`);
+  }
+  await page.locator('[data-tab="correct"]').click();
+  const afterReload = await processImage("teste/cartao-completo.png");
+  console.log("após reload →", afterReload.status, "| nota:", afterReload.score);
+  if (afterReload.score !== 10) failures.push(`após reload: esperado 10, obtido ${afterReload.score}`);
+
+  // Without any answer key the sheet is still read (the QR carries the layout).
+  await page.fill("#key-input", "");
+  const noKey = await processImage("teste/cartao-completo.png");
+  console.log("sem gabarito →", noKey.status, "| nota:", noKey.score);
+  if (noKey.score !== undefined) failures.push(`sem gabarito não deveria ter nota, veio ${noKey.score}`);
+  if (noKey.result?.q5 !== "F") failures.push(`sem gabarito q5: esperado F, veio '${noKey.result?.q5}'`);
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {
@@ -80,7 +96,7 @@ try {
     failures.forEach((f) => console.error(" -", f));
     process.exitCode = 1;
   } else {
-    console.log("\nFluxo manual dos fixtures: OK.");
+    console.log("\nFluxo do processador (gabarito independente): OK.");
   }
   await browser.close().catch(() => {});
   cleanup();

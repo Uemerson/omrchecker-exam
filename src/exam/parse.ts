@@ -76,10 +76,10 @@ export function parseExamText(input: string): ParsedExam {
 }
 
 /** Accepts "A,B,C" or "ABCD" or one letter per line. */
-export function parseAnswerKey(input: string, count: number): string[] {
+export function parseAnswerKey(input: string, count?: number): string[] {
   const cleaned = input.replace(/[\s,;]+/g, "").toUpperCase();
   const letters = cleaned.split("").filter((c) => /[A-H]/.test(c));
-  if (letters.length !== count) {
+  if (count !== undefined && letters.length !== count) {
     throw new Error(
       `Gabarito com ${letters.length} respostas, mas a prova tem ${count} questões.`,
     );

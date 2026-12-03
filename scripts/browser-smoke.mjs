@@ -6,7 +6,6 @@
  * Usage: npm run test:browser
  */
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 
@@ -32,34 +31,16 @@ const failures = [];
 
 page.on("pageerror", (e) => failures.push(`pageerror: ${e.message}`));
 
-async function runSample(name) {
-  const labels = await page.$$eval("#samples button", (els) => els.map((e) => e.textContent));
-  const idx = labels.findIndex((l) => l?.includes(name));
-  if (idx < 0) throw new Error(`Sample '${name}' not found: ${labels.join(" | ")}`);
-  await page.evaluate(() => {
-    window.__result = undefined;
-  });
-  await page.locator("#samples button").nth(idx).click();
-  await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 120000 });
-  await sleep(200);
-  return page.evaluate(() => ({
-    result: window.__result,
-    score: window.__score,
-    status: document.querySelector("#status")?.textContent,
-    png: window.__png,
-  }));
-}
-
 try {
   await page.goto(`http://localhost:${PORT}/`, { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.waitForFunction(() => window.__cvReady === true, null, { timeout: 180000 });
 
-  const sample5 = await runSample("Sample 5");
-  console.log("Sample 5:", sample5.status, "| score:", sample5.score);
+  const sample5 = await page.evaluate(() => window.__runSample("sample5"));
+  console.log("Sample 5 → score:", sample5.score);
   console.log(JSON.stringify(sample5.result));
 
-  const sample4 = await runSample("Sample 4");
-  console.log("Sample 4:", sample4.status, "| score:", sample4.score);
+  const sample4 = await page.evaluate(() => window.__runSample("sample4"));
+  console.log("Sample 4 → score:", sample4.score);
   console.log(JSON.stringify(sample4.result));
 
   // Sample 4 is a filled sheet whose answers match evaluation.json exactly.
@@ -81,9 +62,6 @@ try {
     failures.push(`sample5.Roll: expected 'E204420102', got '${sample5.result?.Roll}'`);
   }
 
-  for (const [name, data] of [["sample5", sample5], ["sample4", sample4]]) {
-    if (data.png) writeFileSync(`/tmp/opencode/${name}.png`, Buffer.from(data.png.split(",")[1], "base64"));
-  }
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {

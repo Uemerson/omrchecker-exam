@@ -108,6 +108,8 @@ try {
     { questions, answerKey },
   );
 
+  await page.locator('[data-tab="correct"]').click();
+
   const dir = mkdtempSync(join(tmpdir(), "omr-exam-"));
   const pdfPath = join(dir, "exam.pdf");
   writeFileSync(pdfPath, Buffer.from(generated.pdfBase64, "base64"));

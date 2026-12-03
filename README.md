@@ -13,7 +13,14 @@ npm run build      # bundle de produção em dist/
 npm run test:browser
 ```
 
-O demo abre com três cartões reais do repositório original (template, `evaluation.json`, marcador e imagem). Também aceita upload de `template.json`, `config.json`, `evaluation.json`, a imagem do marcador e a foto da folha (inclusive pela câmera do celular).
+O app tem duas abas:
+
+- **1 · Gerar prova** — escreve a prova e baixa o PDF (questões + cartão-resposta).
+- **2 · Corrigir cartão** — envia a foto do cartão e devolve as respostas e a nota.
+
+O gabarito é opcional: sem ele você recebe as respostas lidas; com ele, a nota. O cartão
+carrega um QR com a própria geometria, então o corretor não precisa que a prova tenha sido
+gerada na mesma sessão, nem que você carregue template nenhum.
 
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 
@@ -31,7 +38,7 @@ Tempo de leitura no navegador: ~200–320 ms por folha (depois do OpenCV carrega
 
 ## Gerar prova + cartão-resposta
 
-No demo, painel **"Criar prova"**:
+Aba **1 · Gerar prova**:
 
 1. escreva as questões no formato abaixo (ou deixe o exemplo que já vem);
 2. opcionalmente informe os alunos (um por linha) e o gabarito (`A,B,C,D,E...`);
@@ -58,13 +65,14 @@ O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-res
 (ou N cartões em branco). Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
 
-Junto com o PDF são gerados, na memória e já carregados no corretor:
+O cartão-resposta termina com 4 marcadores de canto e um **QR** contendo
+`{ n: questões, o: [alternativas por questão] }`. Na aba **2 · Corrigir cartão**:
 
-- `template.json` — coordenadas das bolhas, compatível com o motor de leitura;
-- `evaluation.json` — quando você informa o gabarito;
-- a imagem do marcador (`marker.png`).
+1. (opcional) cole o gabarito para receber a nota;
+2. envie a foto ou use a câmera;
+3. clique em **Processar**.
 
-Ou seja: gera a prova e, na sequência, já manda a foto do cartão preenchido para corrigir.
+O leitor decodifica o QR, monta o template exato e amostra só as bolhas realmente impressas.
 
 ## Fixtures prontas (`teste/`)
 
@@ -157,7 +165,9 @@ src/
     browser-image.ts    Blob/URL → Mat cinza
   exam/
     layout.ts           geometria do cartão (mesma usada no PDF e no template)
-    pdf.ts              jsPDF: questões + cartões + marcadores
+    pdf.ts              jsPDF: questões + cartões + marcadores + QR
+    qr.ts               QR com a geometria (encode/decode) — independência do gerador
+    standalone.ts       template derivado do QR (ou do nº de questões)
     marker.ts           marcador (PDF vetorial + PNG para o matcher)
     parse.ts            parser do formato de questões e gabarito
 scripts/

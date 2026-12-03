@@ -16,6 +16,7 @@ import {
   toPage,
 } from "./layout";
 import { createMarkerBlob, MARKER_PATTERN } from "./marker";
+import { drawQr, encodeSheetMeta, type SheetMeta } from "./qr";
 
 const MARGIN_X = 44;
 const COL_GAP = 22;
@@ -127,35 +128,46 @@ function drawQuestionPages(doc: jsPDF, spec: ExamSpec): void {
   });
 }
 
-function drawSheetHeader(doc: jsPDF, spec: ExamSpec, student: string | undefined, index: number): void {
+function drawSheetHeader(
+  doc: jsPDF,
+  spec: ExamSpec,
+  meta: SheetMeta,
+  student: string | undefined,
+  index: number,
+): void {
   const left = toPage(24, 22);
+  const textWidth = SHEET.width - 24 - 76;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(20, 20, 20);
-  doc.text(spec.title, left.x, left.y, { maxWidth: SHEET.width - 48 });
+  doc.text(spec.title, left.x, left.y, { maxWidth: textWidth });
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(120, 120, 120);
-  doc.text(
-    `Cartão-resposta · folha ${index + 1}`,
-    toPage(SHEET.width - 24, 22).x,
-    left.y,
-    { align: "right" },
-  );
-
   doc.setFontSize(9.5);
   doc.setTextColor(20, 20, 20);
   const nameLine = student ? `Aluno: ${student}` : "Aluno: ____________________________________";
-  doc.text(nameLine, toPage(24, 40).x, toPage(24, 40).y, { maxWidth: SHEET.width - 48 });
+  doc.text(nameLine, toPage(24, 40).x, toPage(24, 40).y, { maxWidth: textWidth });
 
-  doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(110, 110, 110);
   doc.text(
     "Preencha completamente uma única bolha por questão, com caneta escura.",
     toPage(24, 56).x,
     toPage(24, 56).y,
+    { maxWidth: textWidth },
+  );
+
+  // Self-describing geometry: the reader rebuilds the template from this QR.
+  const qrSize = 64;
+  const qr = toPage(SHEET.width - qrSize - 4, 4);
+  drawQr(doc, encodeSheetMeta(meta), qr.x, qr.y, qrSize);
+
+  doc.setFontSize(7);
+  doc.setTextColor(130, 130, 130);
+  doc.text(
+    `Cartão-resposta · folha ${index + 1}`,
+    toPage(24, SHEET.height - 3).x,
+    toPage(24, SHEET.height - 3).y,
   );
 }
 
@@ -163,12 +175,13 @@ function drawAnswerSheet(
   doc: jsPDF,
   spec: ExamSpec,
   layout: ReturnType<typeof computeSheetLayout>,
+  meta: SheetMeta,
   student: string | undefined,
   index: number,
 ): void {
   doc.addPage();
   drawCornerMarkers(doc);
-  drawSheetHeader(doc, spec, student, index);
+  drawSheetHeader(doc, spec, meta, student, index);
 
   doc.setDrawColor(60, 60, 60);
   doc.setLineWidth(0.6);
@@ -219,9 +232,14 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
   drawQuestionPages(doc, spec);
 
   const students = (spec.students ?? []).map((s) => s.trim()).filter(Boolean);
+  const meta: SheetMeta = {
+    v: 1,
+    n: spec.questions.length,
+    o: spec.questions.map((q) => q.options.length),
+  };
   const sheetCount = students.length > 0 ? students.length : Math.max(1, spec.blankSheets ?? 1);
   for (let i = 0; i < sheetCount; i++) {
-    drawAnswerSheet(doc, spec, layout, students[i], i);
+    drawAnswerSheet(doc, spec, layout, meta, students[i], i);
   }
 
   const pdf = doc.output("blob");
