@@ -141,6 +141,8 @@ interface State {
   override?: boolean;
   lastMaxScore?: number;
   lastChunk?: number;
+  totalPages?: number;
+  totalMax?: number;
   currentSheet?: { index: number; score: number; max: number };
   sheetScores?: Map<number, { score: number; max: number }>;
   history?: DisplayEntry[];
@@ -392,6 +394,8 @@ async function processorEngine(sheetNumber = 1): Promise<OmrEngine> {
 
   state.lastMaxScore = sheetMax;
   state.lastChunk = chunk;
+  state.totalPages = Math.ceil(total / QUESTIONS_PER_SHEET);
+  state.totalMax = maxScore;
   state.currentSheet = { index: sheetNumber, score: 0, max: sheetMax };
 
   const template = buildTemplateFromCounts(Array.from({ length: chunk }, () => 5));
@@ -430,14 +434,13 @@ function renderEntry(entry: DisplayEntry) {
   scoreEl.classList.toggle("hidden", entry.score === undefined);
 
   const totalEl = $("#total-score");
-  if (state.sheetScores && state.sheetScores.size > 1) {
+  const pages = state.totalPages ?? 1;
+  if (pages > 1 && state.sheetScores && state.sheetScores.size > 0) {
     let sum = 0;
-    let max = 0;
-    for (const sheet of state.sheetScores.values()) {
-      sum += sheet.score;
-      max += sheet.max;
-    }
-    totalEl.textContent = `Total das folhas processadas: ${round2(sum)} / ${round2(max)}`;
+    for (const sheet of state.sheetScores.values()) sum += sheet.score;
+    totalEl.textContent =
+      `Total: ${round2(sum)} / ${round2(state.totalMax ?? 0)}` +
+      ` · ${state.sheetScores.size} de ${pages} folha(s)`;
     totalEl.classList.remove("hidden");
   } else {
     totalEl.classList.add("hidden");
@@ -799,6 +802,10 @@ function buildUi() {
   const keyInput = $("#key-input") as HTMLTextAreaElement;
   keyInput.oninput = () => {
     state.override = false;
+    state.sheetScores = new Map();
+    state.history = [];
+    state.historyIndex = undefined;
+    ($("#total-score") as HTMLElement).classList.add("hidden");
     try {
       const count = parseAnswerKey(keyInput.value).length;
       ($("#max-score") as HTMLInputElement).placeholder = String(count);
