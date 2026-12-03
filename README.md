@@ -113,6 +113,21 @@ Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados dire
 O cartão usa 5 colunas — 250 questões por folha. Acima disso o gerador cria várias folhas
 automaticamente; o teste `npm run test:multisheet` cobre o caso de 260 questões (2 folhas).
 
+### Prova de 2.095 questões (`tests/multifolha/`)
+
+```bash
+npm run fixtures:multifolha
+```
+
+Gera **9 folhas** de cartão e 4 preenchimentos (36 PNGs + PDF), validando a soma das notas:
+
+| Variante | Nota |
+|---|---|
+| `cartao-100-folha-1..9.png` | 2095 |
+| `cartao-10-folha-1..9.png` | 210 |
+| `cartao-30-folha-1..9.png` | 629 |
+| `cartao-parcial-folha-1..9.png` | aleatória (ex.: 45) |
+
 ## Uso como biblioteca
 
 ```ts

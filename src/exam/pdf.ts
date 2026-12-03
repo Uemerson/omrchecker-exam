@@ -228,7 +228,12 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
   }
 
   const pages = splitIntoSheets(spec.questions.length);
-  const doc = new jsPDF({ unit: "pt", format: [PAGE.width, PAGE.height], orientation: "portrait" });
+  const doc = new jsPDF({
+    unit: "pt",
+    format: [PAGE.width, PAGE.height],
+    orientation: "portrait",
+    compress: true,
+  });
 
   drawQuestionPages(doc, spec);
 

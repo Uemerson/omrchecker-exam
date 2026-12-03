@@ -283,7 +283,9 @@ async function buildExamFromForm(
 
 function prefillCorrection(keyText: string) {
   if (!keyText) return;
-  ($("#key-input") as HTMLTextAreaElement).value = keyText;
+  const input = $("#key-input") as HTMLTextAreaElement;
+  input.value = keyText;
+  input.dispatchEvent(new Event("input"));
   saveAnswerKey(keyText);
   refreshRunState();
 }

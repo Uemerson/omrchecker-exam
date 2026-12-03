@@ -19,7 +19,8 @@
     "fixtures:set": "node scripts/make-set.mjs",
     "test:camera": "node scripts/test-camera.mjs",
     "test:sheets": "node scripts/test-sheets.mjs",
-    "test:multisheet": "node scripts/test-multisheet.mjs"
+    "test:multisheet": "node scripts/test-multisheet.mjs",
+    "fixtures:multifolha": "node scripts/make-set.mjs tests/multifolha"
   },
   "dependencies": {
     "@techstark/opencv-js": "4.12.0-release.1",
