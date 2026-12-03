@@ -291,7 +291,8 @@ label.field select {
   font-size: 12.5px;
 }
 
-#key-input {
+#key-input,
+#gabarito-out {
   min-height: 160px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   line-height: 1.5;
