@@ -48,6 +48,7 @@ C) Munique
 D) Frankfurt
 E) Hamburgo
 ! CORRETAS: B
+
 ? Quais são os números ímpares?
 A) 3
 B) 8
@@ -55,6 +56,7 @@ C) 11
 D) 14
 E) 17
 ! CORRETAS: A, C, E
+
 ? Quanto é 18 x 5?
 A) 80
 B) 85
@@ -62,6 +64,7 @@ C) 90
 D) 95
 E) 100
 ! CORRETAS: C
+
 ? Qual é o maior animal do planeta?
 A) Elefante africano
 B) Tubarão-branco
@@ -69,6 +72,7 @@ C) Baleia-azul
 D) Girafa
 E) Orca
 ! CORRETAS: C
+
 ? Quais são países da América do Sul?
 A) Peru
 B) México
@@ -76,6 +80,7 @@ C) Uruguai
 D) Colômbia
 E) Espanha
 ! CORRETAS: A, C, D
+
 ? Qual é a capital do Canadá?
 A) Toronto
 B) Vancouver
@@ -83,6 +88,7 @@ C) Montreal
 D) Ottawa
 E) Quebec
 ! CORRETAS: D
+
 ? Quanto é 144 dividido por 8?
 A) 16
 B) 18
@@ -90,6 +96,7 @@ C) 20
 D) 22
 E) 24
 ! CORRETAS: B
+
 ? Quem escreveu O Pequeno Príncipe?
 A) Victor Hugo
 B) Antoine de Saint-Exupéry
@@ -97,6 +104,7 @@ C) Júlio Verne
 D) Charles Dickens
 E) Machado de Assis
 ! CORRETAS: B
+
 ? Quais destes são continentes?
 A) África
 B) Groenlândia
@@ -104,13 +112,15 @@ C) Europa
 D) Ásia
 E) Caribe
 ! CORRETAS: A, C, D
+
 ? Qual é o símbolo químico da prata?
 A) Au
 B) Ag
 C) Pt
 D) Pb
 E) Fe
-! CORRETAS: B`;
+! CORRETAS: B
+`;
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector(sel);
