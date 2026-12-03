@@ -41,7 +41,7 @@ Tempo de leitura no navegador: ~200–320 ms por folha (depois do OpenCV carrega
 Aba **1 · Gerar prova**:
 
 1. escreva as questões no formato abaixo (ou deixe o exemplo que já vem);
-2. opcionalmente informe os alunos (um por linha) e o gabarito (`A,B,C,D,E...`);
+2. opcionalmente escreva as instruções da prova;
 3. clique em **Gerar PDF**.
 
 Formato:
@@ -61,8 +61,7 @@ A) ...
 Cada questão pode ter de 2 a 8 alternativas; o cartão e o `template.json` se ajustam sozinhos.
 A letra do gabarito precisa existir na questão (ex.: questão com 3 alternativas aceita A, B ou C).
 
-O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta por aluno
-(ou N cartões em branco). Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
+O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta em branco. Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
 
 O cartão-resposta termina com 4 marcadores de canto e um **QR** contendo

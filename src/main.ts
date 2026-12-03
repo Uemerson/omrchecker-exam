@@ -150,9 +150,9 @@ function readForm(): ExamFormValues {
     title: ($("#exam-title") as HTMLInputElement).value,
     instructions: ($("#exam-instructions") as HTMLTextAreaElement).value,
     questions: ($("#exam-questions") as HTMLTextAreaElement).value,
-    students: ($("#exam-students") as HTMLTextAreaElement).value,
-    answerKey: ($("#exam-key") as HTMLInputElement).value,
-    blankSheets: parseInt(($("#exam-sheets") as HTMLInputElement).value || "1", 10),
+    students: "",
+    answerKey: "",
+    blankSheets: 1,
   };
 }
 
@@ -160,9 +160,6 @@ function fillForm(values: ExamFormValues) {
   ($("#exam-title") as HTMLInputElement).value = values.title;
   ($("#exam-instructions") as HTMLTextAreaElement).value = values.instructions;
   ($("#exam-questions") as HTMLTextAreaElement).value = values.questions;
-  ($("#exam-students") as HTMLTextAreaElement).value = values.students;
-  ($("#exam-key") as HTMLInputElement).value = values.answerKey;
-  ($("#exam-sheets") as HTMLInputElement).value = String(values.blankSheets);
 }
 
 async function buildExamFromForm(values: ExamFormValues): Promise<GeneratedExam> {
@@ -314,6 +311,7 @@ function renderResult(result: ProcessResult) {
   const canvas = $("#result") as HTMLCanvasElement;
   if (result.finalMarked && !result.finalMarked.empty()) {
     matToCanvas(cv, result.finalMarked, canvas);
+    canvas.classList.remove("hidden");
   }
 
   scoreEl.textContent = result.score !== undefined ? `Nota: ${result.score}` : "";
@@ -450,16 +448,9 @@ function buildUi() {
           <h2>Dados da prova</h2>
           <label class="field">Título <input id="exam-title" placeholder="Prova de História — 1º bimestre"></label>
           <label class="field">Questões <textarea id="exam-questions" rows="12" spellcheck="false"></textarea></label>
-          <p class="hint">
-            <code># título</code> · <code>? enunciado</code> · <code>A) alternativa</code> (2 a 8 alternativas).
-            O PDF inclui as questões e o cartão-resposta no final.
-          </p>
           <details class="more">
-            <summary>Instruções, alunos e gabarito (opcional)</summary>
+            <summary>Instruções (opcional)</summary>
             <label class="field">Instruções <textarea id="exam-instructions" rows="2" placeholder="Leia com atenção..."></textarea></label>
-            <label class="field">Alunos (um por linha) <textarea id="exam-students" rows="2" placeholder="Ana Silva&#10;Bruno Souza"></textarea></label>
-            <label class="field">Gabarito <input id="exam-key" placeholder="A,B,C,D,E..."></label>
-            <label class="field">Cartões em branco <input id="exam-sheets" type="number" min="1" max="60" value="1"></label>
           </details>
           <div class="row">
             <button id="exam-generate">Gerar PDF</button>
@@ -492,7 +483,7 @@ function buildUi() {
               <h2>Resultado</h2>
               <div class="score hidden" id="score"></div>
               <div id="explanation"></div>
-              <canvas id="result"></canvas>
+              <canvas id="result" class="hidden"></canvas>
               <pre id="output">—</pre>
             </section>
           </div>
