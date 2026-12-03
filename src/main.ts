@@ -467,10 +467,6 @@ async function fetchJson<T>(url: string): Promise<T | undefined> {
 function buildUi() {
   const app = $("#app");
   app.innerHTML = `
-    <header>
-      <h1>OMRChecker JS</h1>
-      <p>Gerar prova e corrigir cartão-resposta no navegador.</p>
-    </header>
     <nav class="tabs">
       <button class="tab active" data-tab="generate">1 · Gerar prova</button>
       <button class="tab" data-tab="correct">2 · Corrigir cartão</button>
