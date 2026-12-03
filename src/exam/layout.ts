@@ -35,16 +35,35 @@ export interface SheetLayout {
   positions: { x: number; y: number; column: number; row: number }[];
 }
 
+/** Rows available in one column of a single sheet. */
+export const ROWS_PER_COLUMN = Math.floor(
+  (SHEET.height - GRID.header - GRID.bottomPadding) / GRID.rowHeight,
+);
+/** Hard limit of one answer sheet (5 columns × 50 rows). */
+export const QUESTIONS_PER_SHEET = ROWS_PER_COLUMN * 5;
+
+/** Splits an exam into answer sheets of at most QUESTIONS_PER_SHEET. */
+export function splitIntoSheets(questionCount: number): { index: number; start: number; count: number }[] {
+  const sheets: { index: number; start: number; count: number }[] = [];
+  for (let start = 0, index = 0; start < questionCount; start += QUESTIONS_PER_SHEET, index++) {
+    sheets.push({ index, start, count: Math.min(QUESTIONS_PER_SHEET, questionCount - start) });
+  }
+  return sheets;
+}
+
 export function computeSheetLayout(questionCount: number): SheetLayout {
-  const maxRows = Math.floor(
-    (SHEET.height - GRID.header - GRID.bottomPadding) / GRID.rowHeight,
-  );
+  const maxRows = ROWS_PER_COLUMN;
   const columns =
     questionCount <= maxRows * 2 ? 2
     : questionCount <= maxRows * 3 ? 3
     : questionCount <= maxRows * 4 ? 4
     : 5;
   const capacity = maxRows * columns;
+  if (questionCount > QUESTIONS_PER_SHEET) {
+    throw new Error(
+      `Uma folha comporta até ${QUESTIONS_PER_SHEET} questões, mas foram pedidas ${questionCount} nesta folha.`,
+    );
+  }
   if (questionCount > capacity) {
     throw new Error(
       `A prova tem ${questionCount} questões, mas o cartão comporta até ${capacity}.`,

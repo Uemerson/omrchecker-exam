@@ -301,3 +301,9 @@ label.field select {
   height: 40px;
   padding: 0 12px;
 }
+
+.score-total {
+  font-size: 15px;
+  color: var(--muted);
+  margin: -4px 0 12px;
+}

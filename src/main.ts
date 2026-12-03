@@ -7,6 +7,8 @@ import {
   buildEvaluation,
   buildTemplateFromCounts,
   computeSheetLayout,
+  QUESTIONS_PER_SHEET,
+  splitIntoSheets,
   createMarkerBlob,
   generateExam,
   parseAnswerKey,
@@ -136,6 +138,8 @@ interface State {
   /** True when a sample / third-party template replaced the platform sheet. */
   override?: boolean;
   lastMaxScore?: number;
+  currentSheet?: { index: number; score: number; max: number };
+  sheetScores?: Map<number, { score: number; max: number }>;
 }
 
 const state: State = {};
@@ -353,18 +357,27 @@ async function processorEngine(): Promise<OmrEngine> {
     throw new Error("Informe o gabarito para ler o cartão.");
   }
   const key = parseAnswerKey(keyText);
-  const questionCount = key.length;
+  const total = key.length;
   saveAnswerKey(keyText);
 
   const maxInput = $("#max-score") as HTMLInputElement;
   const parsedMax = parseFloat(maxInput.value);
-  const maxScore = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : questionCount;
-  state.lastMaxScore = maxScore;
+  const maxScore = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : total;
   saveMaxScore(maxInput.value);
 
-  const template = buildTemplateFromCounts(Array.from({ length: questionCount }, () => 5));
+  const sheetSelect = $("#sheet-select") as HTMLSelectElement;
+  const sheetNumber = Math.max(1, parseInt(sheetSelect.value || "1", 10));
+  const start = (sheetNumber - 1) * QUESTIONS_PER_SHEET;
+  const chunk = Math.min(QUESTIONS_PER_SHEET, total - start);
+  const sheetKey = key.slice(start, start + chunk);
+  const sheetMax = (maxScore * chunk) / total;
+
+  state.lastMaxScore = sheetMax;
+  state.currentSheet = { index: sheetNumber, score: 0, max: sheetMax };
+
+  const template = buildTemplateFromCounts(Array.from({ length: chunk }, () => 5));
   const marker = await createMarkerBlob();
-  const evaluation = buildEvaluation(questionCount, key, maxScore);
+  const evaluation = buildEvaluation(chunk, sheetKey, sheetMax);
 
   state.engine = await OmrEngine.create({
     cv,
@@ -404,6 +417,20 @@ function renderResult(result: ProcessResult) {
       ? `Nota: ${round2(result.score)}${max ? ` / ${round2(max)}` : ""}`
       : "";
   scoreEl.classList.toggle("hidden", result.score === undefined);
+
+  const totalEl = $("#total-score");
+  if (state.sheetScores && state.sheetScores.size > 1) {
+    let sum = 0;
+    let max = 0;
+    for (const sheet of state.sheetScores.values()) {
+      sum += sheet.score;
+      max += sheet.max;
+    }
+    totalEl.textContent = `Total das folhas processadas: ${round2(sum)} / ${round2(max)}`;
+    totalEl.classList.remove("hidden");
+  } else {
+    totalEl.classList.add("hidden");
+  }
 
   output.textContent = JSON.stringify(
     {
@@ -461,6 +488,14 @@ async function processPending() {
   try {
     const engine = await processorEngine();
     const result = engine.processMat(mat, state.pendingName ?? "omr");
+    if (state.currentSheet && result.score !== undefined) {
+      state.currentSheet.score = result.score;
+      if (!state.sheetScores) state.sheetScores = new Map();
+      state.sheetScores.set(state.currentSheet.index, {
+        score: result.score,
+        max: state.currentSheet.max,
+      });
+    }
     renderResult(result);
     (window as any).__result = result.concatenated;
     (window as any).__score = result.score;
@@ -561,6 +596,9 @@ function buildUi() {
               </label>
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="field">Nota máxima <input id="max-score" type="number" min="0" step="0.1" placeholder="10"></label>
+              <label class="field hidden" id="sheet-field">Folha do cartão
+                <select id="sheet-select"></select>
+              </label>
               <p class="hint">Em branco = 1 ponto por questão (nota máxima = nº de questões).</p>
               <div class="row actions">
                 <button id="file-open" class="ghost">Arquivo</button>
@@ -578,6 +616,7 @@ function buildUi() {
             <section class="panel">
               <h2>Resultado</h2>
               <div class="score hidden" id="score"></div>
+              <div class="score-total hidden" id="total-score"></div>
               <div id="explanation"></div>
               <canvas id="result" class="hidden"></canvas>
               <pre id="output">—</pre>
@@ -625,6 +664,32 @@ function buildUi() {
   };
 
   const keyInput = $("#key-input") as HTMLTextAreaElement;
+  const refreshSheetOptions = () => {
+    const select = $("#sheet-select") as HTMLSelectElement;
+    const field = $("#sheet-field") as HTMLElement;
+    let count = 0;
+    try {
+      count = parseAnswerKey(keyInput.value).length;
+    } catch {
+      /* invalid key */
+    }
+    const pages = Math.ceil(count / QUESTIONS_PER_SHEET);
+    const previous = parseInt(select.value || "1", 10);
+    select.innerHTML = "";
+    for (let i = 1; i <= Math.max(1, pages); i++) {
+      const from = (i - 1) * QUESTIONS_PER_SHEET + 1;
+      const to = Math.min(count, i * QUESTIONS_PER_SHEET);
+      const option = document.createElement("option");
+      option.value = String(i);
+      option.textContent = `Folha ${i} de ${Math.max(1, pages)} (questões ${from}–${to})`;
+      select.appendChild(option);
+    }
+    select.value = String(previous <= pages ? previous : 1);
+    field.classList.toggle("hidden", pages <= 1);
+    state.sheetScores = new Map();
+    ($("#total-score") as HTMLElement).classList.add("hidden");
+  };
+
   keyInput.oninput = () => {
     state.override = false;
     try {
@@ -633,6 +698,7 @@ function buildUi() {
     } catch {
       /* keep previous placeholder */
     }
+    refreshSheetOptions();
     refreshRunState();
   };
 
@@ -744,14 +810,28 @@ function buildUi() {
     const { result, keyText, missing } = await buildExamFromForm(merged);
     if (missing.length === 0) prefillCorrection(keyText);
     state.override = false;
-    const layout = computeSheetLayout(result.questionCount);
+    const pages = splitIntoSheets(result.questionCount);
+    const layout = computeSheetLayout(pages[0].count);
+    const layouts = pages.map((page) => {
+      const pageLayout = computeSheetLayout(page.count);
+      return {
+        start: page.start,
+        count: page.count,
+        columns: pageLayout.columns,
+        rowsPerColumn: pageLayout.rowsPerColumn,
+        columnWidth: pageLayout.columnWidth,
+        positions: pageLayout.positions,
+      };
+    });
     return {
       pdfBase64: await blobToBase64(result.pdf),
       markerBase64: await blobToBase64(result.marker),
       template: result.template,
       evaluation: result.evaluation,
       questionCount: result.questionCount,
-      sheets: result.sheets,
+      sheets: pages.length,
+      totalSheets: result.sheets,
+      layouts,
       keyText,
       missing,
       layout: {
@@ -781,6 +861,7 @@ async function main() {
     if (key) ($("#key-input") as HTMLTextAreaElement).value = key;
     const maxScore = loadMaxScore();
     if (maxScore) ($("#max-score") as HTMLInputElement).value = maxScore;
+    ($("#key-input") as HTMLTextAreaElement).dispatchEvent(new Event("input"));
     refreshRunState();
   } catch (error) {
     status(`Falha ao carregar OpenCV.js: ${(error as Error).message}`, "err");

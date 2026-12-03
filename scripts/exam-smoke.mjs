@@ -210,6 +210,7 @@ try {
     return {
       blocks: Object.keys(result.template.fieldBlocks).length,
       sheets: result.sheets,
+      totalSheets: result.totalSheets,
       columns: result.layout.columns,
     };
   });
@@ -229,7 +230,7 @@ try {
   // One block per question keeps each row's option count independent.
   if (big.blocks !== 120) failures.push(`120 questões deveriam gerar 120 blocos, gerou ${big.blocks}`);
 
-  if (big.sheets !== 2) failures.push(`2 alunos deveriam gerar 2 cartões, gerou ${big.sheets}`);
+  if (big.totalSheets !== 2) failures.push(`2 alunos deveriam gerar 2 cartões, gerou ${big.totalSheets}`);
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {

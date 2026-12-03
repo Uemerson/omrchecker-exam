@@ -9,6 +9,7 @@ import {
   buildEvaluation,
   buildTemplate,
   computeSheetLayout,
+  splitIntoSheets,
   GRID,
   MARKER,
   PAGE,
@@ -134,7 +135,8 @@ function drawSheetHeader(
   doc: jsPDF,
   spec: ExamSpec,
   student: string | undefined,
-  index: number,
+  sheet: { index: number; start: number; count: number },
+  sheetTotal: number,
 ): void {
   const left = toPage(24, 22);
   const textWidth = SHEET.width - 48;
@@ -160,24 +162,26 @@ function drawSheetHeader(
 
   doc.setFontSize(7);
   doc.setTextColor(130, 130, 130);
-  doc.text(
-    `Cartão-resposta · folha ${index + 1}`,
-    toPage(SHEET.width - 24, 56).x,
-    toPage(SHEET.width - 24, 56).y,
-    { align: "right" },
-  );
+  const range = `questões ${sheet.start + 1}–${sheet.start + sheet.count}`;
+  const label = sheetTotal > 1
+    ? `Cartão-resposta · folha ${sheet.index + 1} de ${sheetTotal} · ${range}`
+    : `Cartão-resposta · folha 1 · ${range}`;
+  doc.text(label, toPage(SHEET.width - 24, 56).x, toPage(SHEET.width - 24, 56).y, {
+    align: "right",
+  });
 }
 
 function drawAnswerSheet(
   doc: jsPDF,
   spec: ExamSpec,
-  layout: ReturnType<typeof computeSheetLayout>,
+  sheet: { index: number; start: number; count: number },
+  sheetTotal: number,
   student: string | undefined,
-  index: number,
 ): void {
+  const layout = computeSheetLayout(sheet.count);
   doc.addPage();
   drawCornerMarkers(doc);
-  drawSheetHeader(doc, spec, student, index);
+  drawSheetHeader(doc, spec, student, sheet, sheetTotal);
 
   doc.setDrawColor(60, 60, 60);
   doc.setLineWidth(0.6);
@@ -190,7 +194,7 @@ function drawAnswerSheet(
     const labelX = toPage(position.column * layout.columnWidth + 6, position.y + 7.4);
     doc.setFontSize(7);
     doc.setTextColor(70, 70, 70);
-    doc.text(String(questionIndex + 1), labelX.x, labelX.y, { align: "right" });
+    doc.text(String(sheet.start + questionIndex + 1), labelX.x, labelX.y, { align: "right" });
 
     doc.setFontSize(5.2);
     doc.setTextColor(110, 110, 110);
@@ -223,21 +227,24 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
     });
   }
 
-  const layout = computeSheetLayout(spec.questions.length);
+  const pages = splitIntoSheets(spec.questions.length);
   const doc = new jsPDF({ unit: "pt", format: [PAGE.width, PAGE.height], orientation: "portrait" });
 
   drawQuestionPages(doc, spec);
 
   const students = (spec.students ?? []).map((s) => s.trim()).filter(Boolean);
-  const sheetCount = students.length > 0 ? students.length : Math.max(1, spec.blankSheets ?? 1);
-  for (let i = 0; i < sheetCount; i++) {
-    drawAnswerSheet(doc, spec, layout, students[i], i);
+  const copies = students.length > 0 ? students.length : Math.max(1, spec.blankSheets ?? 1);
+  for (let i = 0; i < copies; i++) {
+    for (const page of pages) {
+      drawAnswerSheet(doc, spec, page, pages.length, students[i]);
+    }
   }
 
   const pdf = doc.output("blob");
+  const firstPage = pages[0];
   const template = buildTemplate(
-    spec.questions.map((q) => q.options.length),
-    layout,
+    Array.from({ length: firstPage.count }, () => SHEET_OPTIONS),
+    computeSheetLayout(firstPage.count),
   );
   const evaluation =
     spec.answerKey && spec.answerKey.length === spec.questions.length
@@ -251,6 +258,6 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
     evaluation,
     marker,
     questionCount: spec.questions.length,
-    sheets: sheetCount,
+    sheets: copies * pages.length,
   };
 }

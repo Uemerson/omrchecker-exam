@@ -22,6 +22,11 @@ O corretor precisa do gabarito: ele define quantas questões ler e quais são as
 corretas. O cartão tem layout fixo (5 bolhas A–E por questão), então o app monta o template
 sozinho — não é preciso que a prova tenha sido gerada na mesma sessão nem carregar arquivos.
 
+**Provas grandes:** cada folha de cartão comporta **250 questões**. Acima disso o PDF traz
+várias folhas (ex.: 260 → folha 1 com 250 e folha 2 com 10; 2.094 → 9 folhas). No corretor
+aparece um seletor **Folha** (1 de N, com o intervalo de questões), e a nota total é somada
+conforme você processa cada folha.
+
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 
 ## Status de paridade (medido, não prometido)
@@ -105,7 +110,8 @@ npm run test:sheets    # lê os cartões pelo motor e confere as notas
 | `prova.pdf` | prova + cartão-resposta em branco | — |
 
 Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
-O cartão usa 5 colunas — o máximo que cabe legível em A4 (250 questões).
+O cartão usa 5 colunas — 250 questões por folha. Acima disso o gerador cria várias folhas
+automaticamente; o teste `npm run test:multisheet` cobre o caso de 260 questões (2 folhas).
 
 ## Uso como biblioteca
 
