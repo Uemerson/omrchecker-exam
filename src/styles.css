@@ -305,3 +305,15 @@ label.field select {
   border-radius: 8px;
   background: #000;
 }
+
+.row.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.row.actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+}

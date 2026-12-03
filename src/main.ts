@@ -514,15 +514,13 @@ function buildUi() {
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="field">Nota máxima <input id="max-score" type="number" min="0" step="0.1" placeholder="10"></label>
               <p class="hint">Em branco = 1 ponto por questão (nota máxima = nº de questões).</p>
-              <div class="row">
+              <div class="row actions">
                 <button id="file-open" class="ghost">Arquivo</button>
                 <button id="camera-open" class="ghost">Câmera</button>
+                <button id="run" disabled>Processar</button>
               </div>
               <input type="file" id="f-image" accept="image/*" class="hidden">
               <input type="file" id="f-camera" accept="image/*" capture="environment" class="hidden">
-              <div class="row">
-                <button id="run" disabled>Processar</button>
-              </div>
               <div class="status" id="status">Carregando OpenCV.js (~10 MB)...</div>
             </section>
 
