@@ -512,10 +512,11 @@ function buildUi() {
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="field">Nota máxima <input id="max-score" type="number" min="0" step="0.1" placeholder="10"></label>
               <p class="hint">Em branco = 1 ponto por questão (nota máxima = nº de questões).</p>
-              <label class="file">foto do cartão <input type="file" id="f-image" accept="image/*"></label>
               <div class="row">
-                <button id="camera-open" class="ghost">Abrir câmera</button>
+                <button id="file-open" class="ghost">Arquivo</button>
+                <button id="camera-open" class="ghost">Câmera</button>
               </div>
+              <input type="file" id="f-image" accept="image/*" class="hidden">
               <input type="file" id="f-camera" accept="image/*" capture="environment" class="hidden">
               <div class="row">
                 <button id="run" disabled>Processar</button>
@@ -588,8 +589,14 @@ function buildUi() {
     state.pendingName = file.name;
     refreshRunState();
   };
-  ($("#f-image") as HTMLInputElement).onchange = (e) =>
-    setImage((e.target as HTMLInputElement).files?.[0]);
+  ($("#file-open") as HTMLButtonElement).onclick = () =>
+    ($("#f-image") as HTMLInputElement).click();
+
+  ($("#f-image") as HTMLInputElement).onchange = (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    setImage(file);
+    if (file) status(`Arquivo selecionado: ${file.name}`, "ok");
+  };
   ($("#f-camera") as HTMLInputElement).onchange = (e) =>
     setImage((e.target as HTMLInputElement).files?.[0]);
 
@@ -709,7 +716,7 @@ async function main() {
   try {
     state.cv = await loadOpenCV();
     (window as any).__cvReady = true;
-    status("OpenCV pronto. Envie a foto do cartão.", "ok");
+    status("");
 
     const stored = loadStoredExam();
     if (stored) {
