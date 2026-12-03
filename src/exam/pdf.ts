@@ -17,6 +17,7 @@ import {
   toPage,
 } from "./layout";
 import { createMarkerBlob, MARKER_PATTERN } from "./marker";
+import { drawQr, encodeSheetMeta, fingerprintKey, QR_SIZE, type SheetMeta } from "./qr";
 
 const MARGIN_X = 44;
 const COL_GAP = 22;
@@ -137,9 +138,10 @@ function drawSheetHeader(
   student: string | undefined,
   sheet: { index: number; start: number; count: number },
   sheetTotal: number,
+  examFingerprint: string,
 ): void {
   const left = toPage(24, 22);
-  const textWidth = SHEET.width - 48;
+  const textWidth = SHEET.width - 24 - QR_SIZE - 34;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(20, 20, 20);
@@ -166,9 +168,16 @@ function drawSheetHeader(
   const label = sheetTotal > 1
     ? `Cartão-resposta · folha ${sheet.index + 1} de ${sheetTotal} · ${range}`
     : `Cartão-resposta · folha 1 · ${range}`;
-  doc.text(label, toPage(SHEET.width - 24, 56).x, toPage(SHEET.width - 24, 56).y, {
-    align: "right",
-  });
+  doc.text(label, toPage(24, SHEET.height - 3).x, toPage(24, SHEET.height - 3).y);
+
+  const meta: SheetMeta = {
+    v: 1,
+    s: sheet.index + 1,
+    p: sheetTotal,
+    e: examFingerprint,
+  };
+  const qr = toPage(SHEET.width - QR_SIZE - 28, 4);
+  drawQr(doc, encodeSheetMeta(meta), qr.x, qr.y, QR_SIZE);
 }
 
 function drawAnswerSheet(
@@ -177,11 +186,12 @@ function drawAnswerSheet(
   sheet: { index: number; start: number; count: number },
   sheetTotal: number,
   student: string | undefined,
+  examFingerprint: string,
 ): void {
   const layout = computeSheetLayout(sheet.count);
   doc.addPage();
   drawCornerMarkers(doc);
-  drawSheetHeader(doc, spec, student, sheet, sheetTotal);
+  drawSheetHeader(doc, spec, student, sheet, sheetTotal, examFingerprint);
 
   doc.setDrawColor(60, 60, 60);
   doc.setLineWidth(0.6);
@@ -239,9 +249,10 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
 
   const students = (spec.students ?? []).map((s) => s.trim()).filter(Boolean);
   const copies = students.length > 0 ? students.length : Math.max(1, spec.blankSheets ?? 1);
+  const examFingerprint = fingerprintKey(spec.answerKey ?? []);
   for (let i = 0; i < copies; i++) {
     for (const page of pages) {
-      drawAnswerSheet(doc, spec, page, pages.length, students[i]);
+      drawAnswerSheet(doc, spec, page, pages.length, students[i], examFingerprint);
     }
   }
 

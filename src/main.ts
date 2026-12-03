@@ -9,6 +9,8 @@ import {
   computeSheetLayout,
   QUESTIONS_PER_SHEET,
   splitIntoSheets,
+  decodeSheetMeta,
+  fingerprintKey,
   createMarkerBlob,
   generateExam,
   parseAnswerKey,
@@ -528,29 +530,23 @@ interface SheetRead {
   debug: unknown;
 }
 
-async function readForSheet(file: File, sheetNumber: number): Promise<SheetRead> {
-  const cv = state.cv!;
-  const mat = await sourceToGrayMat(cv, file, 2400);
-  try {
-    const engine = await processorEngine(sheetNumber);
-    const result = engine.processMat(mat, file.name);
-    const png =
-      result.finalMarked && !result.finalMarked.empty()
-        ? matToDataUrl((engine as any).cv, result.finalMarked)
-        : null;
-    result.finalMarked?.delete();
-    return {
-      sheet: sheetNumber,
-      start: (sheetNumber - 1) * QUESTIONS_PER_SHEET,
-      chunk: state.lastChunk ?? 0,
-      max: state.lastMaxScore ?? 0,
-      result,
-      png,
-      debug: (engine as any).imageInstanceOps.lastDebug,
-    };
-  } finally {
-    mat.delete();
-  }
+async function readMatForSheet(mat: Mat, sheetNumber: number, name: string): Promise<SheetRead> {
+  const engine = await processorEngine(sheetNumber);
+  const result = engine.processMat(mat, name);
+  const png =
+    result.finalMarked && !result.finalMarked.empty()
+      ? matToDataUrl((engine as any).cv, result.finalMarked)
+      : null;
+  result.finalMarked?.delete();
+  return {
+    sheet: sheetNumber,
+    start: (sheetNumber - 1) * QUESTIONS_PER_SHEET,
+    chunk: state.lastChunk ?? 0,
+    max: state.lastMaxScore ?? 0,
+    result,
+    png,
+    debug: (engine as any).imageInstanceOps.lastDebug,
+  };
 }
 
 function commitRead(read: SheetRead, started: number): void {
@@ -585,54 +581,6 @@ function commitRead(read: SheetRead, started: number): void {
   status(`Processado em ${Math.round(performance.now() - started)} ms`, "ok");
 }
 
-function nextUnprocessedSheet(pages: number): number {
-  const done = new Set(state.sheetScores?.keys() ?? []);
-  for (let sheet = 1; sheet <= pages; sheet += 1) {
-    if (!done.has(sheet)) return sheet;
-  }
-  return pages;
-}
-
-function chunkSizeFor(sheet: number, total: number): number {
-  return Math.min(QUESTIONS_PER_SHEET, total - (sheet - 1) * QUESTIONS_PER_SHEET);
-}
-
-/**
- * Without a selector, a sheet sent alone must be identified by its content:
- * read it once per distinct layout and compare the answers with every key
- * slice of that size.
- */
-async function identifySheet(file: File, key: string[], pages: number): Promise<SheetRead | null> {
-  const bySize = new Map<number, number[]>();
-  for (let sheet = 1; sheet <= pages; sheet += 1) {
-    const size = chunkSizeFor(sheet, key.length);
-    const list = bySize.get(size) ?? [];
-    list.push(sheet);
-    bySize.set(size, list);
-  }
-
-  let best: { read: SheetRead; matches: number; size: number; sheet: number } | null = null;
-  for (const [size, sheets] of bySize) {
-    const read = await readForSheet(file, sheets[0]);
-    for (const sheet of sheets) {
-      const start = (sheet - 1) * QUESTIONS_PER_SHEET;
-      let matches = 0;
-      for (let i = 0; i < size; i += 1) {
-        if (read.result.concatenated[`q${i + 1}`] === key[start + i]) matches += 1;
-      }
-      if (!best || matches > best.matches) {
-        best = { read, matches, size, sheet };
-      }
-    }
-  }
-
-  if (!best || best.matches / best.size < 0.6) return null;
-  if (best.sheet === best.read.sheet) return best.read;
-  // The identification read was scored against another sheet's key slice,
-  // so read it again with the sheet that actually matches.
-  return readForSheet(file, best.sheet);
-}
-
 async function processPending() {
   const files = state.pendingImages ?? [];
   if (files.length === 0) {
@@ -645,36 +593,53 @@ async function processPending() {
   const started = performance.now();
 
   try {
+    const cv = state.cv!;
     let key: string[] = [];
     try {
       key = parseAnswerKey(($("#key-input") as HTMLTextAreaElement).value);
     } catch {
-      /* invalid key is reported by the engine */
+      throw new Error("Informe um gabarito válido antes de corrigir.");
     }
-    const pages = Math.max(1, Math.ceil(key.length / QUESTIONS_PER_SHEET));
-    const batch = files.length > 1 && pages > 1;
+    if (key.length === 0) throw new Error("Informe o gabarito antes de corrigir.");
 
-    if (batch) {
+    const examFingerprint = fingerprintKey(key);
+    const pages = Math.ceil(key.length / QUESTIONS_PER_SHEET);
+
+    if (files.length > 1) {
       state.sheetScores = new Map();
       state.history = [];
       state.historyIndex = undefined;
     }
 
-    const limit = batch ? Math.min(files.length, pages) : files.length;
-    for (let i = 0; i < limit; i += 1) {
-      if (limit > 1) status(`Processando ${i + 1} de ${limit}...`);
+    for (let i = 0; i < files.length; i += 1) {
+      if (files.length > 1) status(`Processando ${i + 1} de ${files.length}...`);
 
-      // Identify by content first: the file picker does not guarantee sheet order.
-      let read = key.length > 0 && pages > 1 ? await identifySheet(files[i], key, pages) : null;
-      if (!read) {
-        const sheet = batch ? i + 1 : pages > 1 ? nextUnprocessedSheet(pages) : 1;
-        read = await readForSheet(files[i], sheet);
+      const mat = await sourceToGrayMat(cv, files[i], 2600);
+      try {
+        const meta = decodeSheetMeta(cv, mat);
+        if (!meta) {
+          throw new Error(
+            `QR do cartão não encontrado em "${files[i].name}". Enquadre a folha inteira, com o QR nítido.`,
+          );
+        }
+        if (meta.e !== examFingerprint) {
+          throw new Error(
+            `Esta folha é de outra prova (id ${meta.e}; o gabarito atual é ${examFingerprint}).`,
+          );
+        }
+        if (meta.p !== pages) {
+          throw new Error(
+            `A folha pertence a uma prova de ${meta.p} folha(s), mas este gabarito tem ${pages}.`,
+          );
+        }
+        commitRead(await readMatForSheet(mat, meta.s, files[i].name), started);
+      } finally {
+        mat.delete();
       }
-      commitRead(read, started);
     }
 
-    if (limit > 1) {
-      status(`Lote concluído: ${limit} folha(s). Veja o total abaixo.`, "ok");
+    if (files.length > 1) {
+      status(`Lote concluído: ${Math.min(files.length, pages)} folha(s). Veja o total abaixo.`, "ok");
     }
   } catch (error) {
     status((error as Error).message, "err");

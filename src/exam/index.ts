@@ -1,5 +1,6 @@
 export { generateExam } from "./pdf";
 export { parseExamText, parseAnswerKey, buildAnswerKeyText, answerToken } from "./parse";
+export { decodeSheetMeta, fingerprintKey, type SheetMeta } from "./qr";
 export {
   computeSheetLayout,
   splitIntoSheets,

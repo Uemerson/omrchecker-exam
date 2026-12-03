@@ -161,6 +161,20 @@ try {
   console.log("lote com 2 arquivos →", batch);
   if (!batch?.includes("260")) failures.push(`lote deveria somar 260, veio '${batch}'`);
 
+  // A sheet from another exam must be rejected (deterministic QR).
+  await page.evaluate(() => {
+    window.__result = undefined;
+  });
+  await page.setInputFiles("#f-image", "tests/cartao-100.png");
+  await sleep(300);
+  await page.locator("#run").click();
+  await page.waitForFunction(
+    () => (document.querySelector("#status")?.textContent ?? "").includes("outra prova"),
+    null,
+    { timeout: 60000 },
+  );
+  console.log("prova errada →", await page.textContent("#status"));
+
   // Navigation between processed sheets.
   const position2 = await page.textContent("#result-position");
   await page.locator("#result-prev").click();
