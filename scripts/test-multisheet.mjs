@@ -148,6 +148,22 @@ try {
   const total = await page.textContent("#total-score");
   console.log("total acumulado:", total);
   if (!total?.includes("260")) failures.push(`total deveria somar 260, veio '${total}'`);
+
+  // Batch: pick both sheets at once and process them in order.
+  await page.evaluate(() => {
+    window.__result = undefined;
+  });
+  await page.setInputFiles("#f-image", [sheet1Filled, sheet2Filled]);
+  await sleep(300);
+  await page.locator("#run").click();
+  await page.waitForFunction(
+    () => (document.querySelector("#status")?.textContent ?? "").startsWith("Lote concluído"),
+    null,
+    { timeout: 180000 },
+  );
+  const batch = await page.textContent("#total-score");
+  console.log("lote com 2 arquivos →", batch);
+  if (!batch?.includes("260")) failures.push(`lote deveria somar 260, veio '${batch}'`);
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {

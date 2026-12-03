@@ -24,8 +24,10 @@ sozinho — não é preciso que a prova tenha sido gerada na mesma sessão nem c
 
 **Provas grandes:** cada folha de cartão comporta **250 questões**. Acima disso o PDF traz
 várias folhas (ex.: 260 → folha 1 com 250 e folha 2 com 10; 2.094 → 9 folhas). No corretor
-aparece um seletor **Folha** (1 de N, com o intervalo de questões), e a nota total é somada
-conforme você processa cada folha.
+aparece um seletor **Folha** (1 de N, com o intervalo de questões).
+
+Dá para processar **uma folha por vez** (escolhendo no seletor) ou **selecionar vários arquivos
+de uma vez**: eles são atribuídos em ordem (folha 1, 2, …) e o total é somado automaticamente.
 
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 

@@ -133,8 +133,8 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 interface State {
   cv?: Cv;
   engine?: OmrEngine;
-  pendingImage?: Blob | string;
-  pendingName?: string;
+  pendingImages?: File[];
+  busy?: boolean;
   /** True when a sample / third-party template replaced the platform sheet. */
   override?: boolean;
   lastMaxScore?: number;
@@ -339,8 +339,8 @@ async function onGenerateExam() {
 function refreshRunState() {
   const runButton = document.querySelector("#run") as HTMLButtonElement | null;
   const key = (document.querySelector("#key-input") as HTMLTextAreaElement | null)?.value ?? "";
-  const hasImage = Boolean(state.pendingImage);
-  if (runButton) runButton.disabled = !state.cv || !key.trim() || !hasImage;
+  const hasImage = Boolean(state.pendingImages?.length);
+  if (runButton) runButton.disabled = Boolean(state.busy) || !state.cv || !key.trim() || !hasImage;
 }
 
 /**
@@ -476,20 +476,13 @@ function renderResult(result: ProcessResult) {
   }
 }
 
-async function processPending() {
-  if (!state.pendingImage) {
-    status("Escolha a foto do cartão primeiro.", "err");
-    return;
-  }
-  const runBtn = $("#run") as HTMLButtonElement;
-  runBtn.disabled = true;
-  status("Processando...");
-  const started = performance.now();
+async function processOne(file: File): Promise<void> {
   const cv = state.cv!;
-  const mat = await sourceToGrayMat(cv, state.pendingImage, 2400);
+  const mat = await sourceToGrayMat(cv, file, 2400);
+  const started = performance.now();
   try {
     const engine = await processorEngine();
-    const result = engine.processMat(mat, state.pendingName ?? "omr");
+    const result = engine.processMat(mat, file.name);
     if (state.currentSheet && result.score !== undefined) {
       state.currentSheet.score = result.score;
       if (!state.sheetScores) state.sheetScores = new Map();
@@ -512,11 +505,48 @@ async function processPending() {
       `${result.error ? "Falhou" : "Processado"} em ${Math.round(performance.now() - started)} ms`,
       result.error ? "err" : "ok",
     );
+  } finally {
+    mat.delete();
+  }
+}
+
+async function processPending() {
+  const files = state.pendingImages ?? [];
+  if (files.length === 0) {
+    status("Escolha a foto do cartão primeiro.", "err");
+    return;
+  }
+  const runBtn = $("#run") as HTMLButtonElement;
+  state.busy = true;
+  runBtn.disabled = true;
+
+  const sheetSelect = $("#sheet-select") as HTMLSelectElement;
+  const sheetCount = sheetSelect.options.length || 1;
+  const multiSheet = sheetCount > 1;
+
+  try {
+    const limit = multiSheet ? Math.min(files.length, sheetCount) : files.length;
+    const assignSheets = multiSheet && files.length > 1;
+    if (assignSheets) state.sheetScores = new Map();
+    for (let i = 0; i < limit; i += 1) {
+      if (assignSheets) sheetSelect.value = String(i + 1);
+      if (limit > 1) status(`Processando ${i + 1} de ${limit}...`);
+      await processOne(files[i]);
+    }
+
+    if (limit > 1) {
+      status(
+        multiSheet
+          ? `Lote concluído: ${limit} folha(s). Veja o total abaixo.`
+          : `Lote concluído: ${limit} cartão(ões).`,
+        "ok",
+      );
+    }
   } catch (error) {
     status((error as Error).message, "err");
     console.error(error);
   } finally {
-    mat.delete();
+    state.busy = false;
     refreshRunState();
   }
 }
@@ -607,7 +637,7 @@ function buildUi() {
                 <button id="camera-open" class="ghost">Câmera</button>
                 <button id="run" disabled>Processar</button>
               </div>
-              <input type="file" id="f-image" accept="image/*" class="hidden">
+              <input type="file" id="f-image" accept="image/*" multiple class="hidden">
               <input type="file" id="f-camera" accept="image/*" capture="environment" class="hidden">
               <div class="status" id="status">Carregando OpenCV.js (~10 MB)...</div>
             </section>
@@ -704,22 +734,26 @@ function buildUi() {
     refreshRunState();
   };
 
-  const setImage = (file: File | undefined) => {
-    if (!file) return;
-    state.pendingImage = file;
-    state.pendingName = file.name;
+  const setImages = (files: File[]) => {
+    if (files.length === 0) return;
+    state.pendingImages = files;
+    status(
+      files.length === 1
+        ? `Arquivo selecionado: ${files[0].name}`
+        : `${files.length} arquivos selecionados`,
+      "ok",
+    );
     refreshRunState();
   };
   ($("#file-open") as HTMLButtonElement).onclick = () =>
     ($("#f-image") as HTMLInputElement).click();
 
   ($("#f-image") as HTMLInputElement).onchange = (e) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    setImage(file);
-    if (file) status(`Arquivo selecionado: ${file.name}`, "ok");
+    const files = Array.from((e.target as HTMLInputElement).files ?? []);
+    setImages(files);
   };
   ($("#f-camera") as HTMLInputElement).onchange = (e) =>
-    setImage((e.target as HTMLInputElement).files?.[0]);
+    setImages(Array.from((e.target as HTMLInputElement).files ?? []));
 
   let cameraStream: MediaStream | null = null;
   const video = $("#camera-video") as HTMLVideoElement;
@@ -769,7 +803,7 @@ function buildUi() {
       cameraStatus.textContent = "Não foi possível capturar a foto.";
       return;
     }
-    setImage(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+    setImages([new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })]);
     closeCamera();
     status("Foto capturada. Clique em Processar.", "ok");
   };
