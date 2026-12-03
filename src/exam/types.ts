@@ -25,5 +25,7 @@ export interface GeneratedExam {
   sheets: number;
 }
 
-export const OPTION_LETTERS = ["A", "B", "C", "D", "E"] as const;
+export const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
+export const MIN_OPTIONS = 2;
+export const MAX_OPTIONS = OPTION_LETTERS.length;
 export type OptionLetter = (typeof OPTION_LETTERS)[number];

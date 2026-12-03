@@ -183,9 +183,10 @@ function drawAnswerSheet(
     doc.setTextColor(70, 70, 70);
     doc.text(String(questionIndex + 1), labelX.x, labelX.y, { align: "right" });
 
+    const optionCount = spec.questions[questionIndex].options.length;
     doc.setFontSize(5.2);
     doc.setTextColor(110, 110, 110);
-    OPTION_LETTERS.forEach((letter, optionIndex) => {
+    OPTION_LETTERS.slice(0, optionCount).forEach((letter, optionIndex) => {
       const bx = origin.x + optionIndex * (GRID.bubble + GRID.gap);
       const cx = bx + GRID.bubble / 2;
       const cy = origin.y + GRID.bubble / 2;
@@ -200,6 +201,18 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
     throw new Error("A prova precisa de pelo menos uma questão.");
   }
 
+  if (spec.answerKey) {
+    spec.answerKey.forEach((letter, index) => {
+      const optionCount = spec.questions[index].options.length;
+      const optionIndex = OPTION_LETTERS.indexOf(letter as (typeof OPTION_LETTERS)[number]);
+      if (optionIndex < 0 || optionIndex >= optionCount) {
+        throw new Error(
+          `Gabarito da questão ${index + 1} inválido: '${letter}' não existe (a questão tem ${optionCount} alternativas).`,
+        );
+      }
+    });
+  }
+
   const layout = computeSheetLayout(spec.questions.length);
   const doc = new jsPDF({ unit: "pt", format: [PAGE.width, PAGE.height], orientation: "portrait" });
 
@@ -212,7 +225,10 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
   }
 
   const pdf = doc.output("blob");
-  const template = buildTemplate(spec.questions.length, layout);
+  const template = buildTemplate(
+    spec.questions.map((q) => q.options.length),
+    layout,
+  );
   const evaluation =
     spec.answerKey && spec.answerKey.length === spec.questions.length
       ? buildEvaluation(spec.questions.length, spec.answerKey)

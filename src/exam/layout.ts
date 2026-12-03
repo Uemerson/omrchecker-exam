@@ -22,8 +22,9 @@ export const GRID = {
   bottomPadding: 12,
 };
 
-export const BUBBLE_ROW_WIDTH =
-  GRID.bubble * OPTION_LETTERS.length + GRID.gap * (OPTION_LETTERS.length - 1);
+export function bubbleRowWidth(optionCount: number): number {
+  return GRID.bubble * optionCount + GRID.gap * (optionCount - 1);
+}
 
 export interface SheetLayout {
   columns: number;
@@ -61,22 +62,21 @@ export function computeSheetLayout(questionCount: number): SheetLayout {
   return { columns, rowsPerColumn, capacity, columnWidth, positions };
 }
 
-export function buildTemplate(questionCount: number, layout: SheetLayout): TemplateJson {
+export function buildTemplate(optionCounts: number[], layout: SheetLayout): TemplateJson {
   const fieldBlocks: Record<string, any> = {};
-  for (let c = 0; c < layout.columns; c++) {
-    const start = c * layout.rowsPerColumn;
-    const end = Math.min(start + layout.rowsPerColumn, questionCount);
-    if (start >= end) continue;
-    const labels = Array.from({ length: end - start }, (_, i) => `q${start + i + 1}`);
-    fieldBlocks[`Block_${c + 1}`] = {
-      fieldType: "QTYPE_MCQ5",
-      fieldLabels: labels,
+  // One block per question so each row can have its own number of alternatives.
+  optionCounts.forEach((optionCount, index) => {
+    const position = layout.positions[index];
+    fieldBlocks[`Q${index + 1}`] = {
+      fieldLabels: [`q${index + 1}`],
+      bubbleValues: OPTION_LETTERS.slice(0, optionCount),
       bubblesGap: GRID.bubble + GRID.gap,
       labelsGap: GRID.rowHeight,
-      origin: [c * layout.columnWidth + GRID.numberOffset, GRID.header],
+      origin: [position.x, position.y],
       direction: "horizontal",
     };
-  }
+  });
+  const questionCount = optionCounts.length;
 
   return {
     pageDimensions: [SHEET.width, SHEET.height],

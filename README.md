@@ -51,9 +51,12 @@ E) alternativa
 A) ...
 ```
 
+Cada questão pode ter de 2 a 8 alternativas; o cartão e o `template.json` se ajustam sozinhos.
+A letra do gabarito precisa existir na questão (ex.: questão com 3 alternativas aceita A, B ou C).
+
 O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta por aluno
-(ou N cartões em branco). Cada cartão tem 4 marcadores de canto, 5 alternativas por questão e
-capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
+(ou N cartões em branco). Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
+(definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
 
 Junto com o PDF são gerados, na memória e já carregados no corretor:
 

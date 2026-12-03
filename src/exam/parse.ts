@@ -7,6 +7,7 @@
  *   B) alternativa
  *   ...
  */
+import { MAX_OPTIONS, MIN_OPTIONS } from "./types";
 import type { Question } from "./types";
 
 export interface ParsedExam {
@@ -37,14 +38,14 @@ export function parseExamText(input: string): ParsedExam {
       return;
     }
 
-    const optionMatch = /^([A-Ea-e])[).]\s*(.*)$/.exec(line);
+    const optionMatch = /^([A-Ha-h])[).]\s*(.*)$/.exec(line);
     if (optionMatch) {
       if (!current) {
         errors.push(`Linha ${index + 1}: alternativa sem questão.`);
         return;
       }
-      if (current.options.length >= 5) {
-        errors.push(`Linha ${index + 1}: máximo de 5 alternativas por questão.`);
+      if (current.options.length >= MAX_OPTIONS) {
+        errors.push(`Linha ${index + 1}: máximo de ${MAX_OPTIONS} alternativas por questão.`);
         return;
       }
       current.options.push(optionMatch[2].trim());
@@ -64,8 +65,8 @@ export function parseExamText(input: string): ParsedExam {
   });
 
   questions.forEach((q, i) => {
-    if (q.options.length < 2) {
-      errors.push(`Questão ${i + 1}: precisa de pelo menos 2 alternativas.`);
+    if (q.options.length < MIN_OPTIONS) {
+      errors.push(`Questão ${i + 1}: precisa de pelo menos ${MIN_OPTIONS} alternativas.`);
     }
   });
 
@@ -77,7 +78,7 @@ export function parseExamText(input: string): ParsedExam {
 /** Accepts "A,B,C" or "ABCD" or one letter per line. */
 export function parseAnswerKey(input: string, count: number): string[] {
   const cleaned = input.replace(/[\s,;]+/g, "").toUpperCase();
-  const letters = cleaned.split("").filter((c) => /[A-E]/.test(c));
+  const letters = cleaned.split("").filter((c) => /[A-H]/.test(c));
   if (letters.length !== count) {
     throw new Error(
       `Gabarito com ${letters.length} respostas, mas a prova tem ${count} questões.`,

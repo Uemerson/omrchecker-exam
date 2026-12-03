@@ -30,68 +30,62 @@ const cleanup = () => {
 process.on("exit", cleanup);
 
 const questions = `# Prova gerada pelo teste
-? Questão 1 — capital do Brasil?
+? Q1 (5 alternativas) capital do Brasil?
 A) Rio de Janeiro
 B) São Paulo
 C) Brasília
 D) Salvador
 E) Recife
-? Questão 2 — 7 x 8?
+? Q2 (4 alternativas) 7 x 8?
 A) 54
 B) 56
 C) 48
 D) 64
-E) 42
-? Questão 3 — planeta vermelho?
+? Q3 (3 alternativas) planeta vermelho?
 A) Vênus
 B) Júpiter
 C) Marte
-D) Mercúrio
-E) Saturno
-? Questão 4 — maior oceano?
+? Q4 (5 alternativas) maior oceano?
 A) Atlântico
 B) Índico
 C) Ártico
 D) Pacífico
 E) Antártico
-? Questão 5 — autor de Dom Casmurro?
-A) Machado de Assis
-B) Aluísio Azevedo
-C) José de Alencar
-D) Lima Barreto
-E) Graciliano Ramos
-? Questão 6 — H2O é?
+? Q5 (6 alternativas) elemento químico do sal?
+A) Ouro
+B) Prata
+C) Ferro
+D) Sódio
+E) Cálcio
+F) Sódio e cloro
+? Q6 (4 alternativas) H2O é?
 A) Sal
 B) Água
 C) Açúcar
 D) Álcool
-E) Gás
-? Questão 7 — 10 + 5?
+? Q7 (5 alternativas) 10 + 5?
 A) 12
 B) 13
 C) 14
 D) 15
 E) 16
-? Questão 8 — cor do céu?
+? Q8 (3 alternativas) cor do céu?
 A) Verde
 B) Azul
 C) Vermelho
-D) Amarelo
-E) Roxo
-? Questão 9 — quantos dias tem a semana?
+? Q9 (5 alternativas) dias da semana?
 A) 5
 B) 6
 C) 7
 D) 8
 E) 9
-? Questão 10 — idioma do Brasil?
+? Q10 (4 alternativas) idioma do Brasil?
 A) Inglês
 B) Espanhol
 C) Português
-D) Francês
-E) Italiano`;
+D) Francês`;
 
-const answerKey = ["A", "B", "C", "D", "A", "B", "D", "B", "C", "C"];
+const answerKey = ["A", "B", "C", "D", "F", "B", "D", "B", "C", "C"];
 
 await sleep(1500);
 
@@ -120,6 +114,15 @@ try {
   const info = execFileSync("pdfinfo", [pdfPath]).toString();
   const pages = Number(/Pages:\s+(\d+)/.exec(info)?.[1] ?? 0);
   console.log(`PDF: ${pages} página(s), ${generated.questionCount} questões, template com ${Object.keys(generated.template.fieldBlocks).length} blocos`);
+
+  const optionCounts = Object.values(generated.template.fieldBlocks).map(
+    (block) => block.bubbleValues.length,
+  );
+  console.log("alternativas por questão:", JSON.stringify(optionCounts));
+  const expectedCounts = [5, 4, 3, 5, 6, 4, 5, 3, 5, 4];
+  expectedCounts.forEach((count, i) => {
+    if (optionCounts[i] !== count) failures.push(`q${i + 1}: template com ${optionCounts[i]} alternativas, esperado ${count}`);
+  });
 
   // Answer sheet is the last page.
   execFileSync("pdftoppm", ["-png", "-r", "200", "-f", String(pages), "-l", String(pages), pdfPath, join(dir, "sheet")]);
@@ -153,7 +156,7 @@ try {
 
     const BUBBLE = 10, GAP = 3.5;
     answerKey.forEach((letter, i) => {
-      const optionIndex = "ABCDE".indexOf(letter);
+      const optionIndex = "ABCDEFGH".indexOf(letter);
       const position = generated.layout.positions[i];
       const pageX = PAGE_INSET + position.x + optionIndex * (BUBBLE + GAP) + BUBBLE / 2;
       const pageY = PAGE_INSET + position.y + BUBBLE / 2;
@@ -204,7 +207,9 @@ try {
   });
   console.log("120 questões:", JSON.stringify(big));
   if (big.columns !== 3) failures.push(`120 questões deveriam usar 3 colunas, usou ${big.columns}`);
-  if (big.blocks !== 3) failures.push(`120 questões deveriam gerar 3 blocos, gerou ${big.blocks}`);
+  // One block per question keeps each row's option count independent.
+  if (big.blocks !== 120) failures.push(`120 questões deveriam gerar 120 blocos, gerou ${big.blocks}`);
+
   if (big.sheets !== 2) failures.push(`2 alunos deveriam gerar 2 cartões, gerou ${big.sheets}`);
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
