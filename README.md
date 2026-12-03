@@ -65,7 +65,9 @@ D) 64
 - `?` começa uma questão, `A)`..`H)` são as alternativas (2 a 8 por questão).
 - `! CORRETAS: A, C, E` marca **uma ou várias** alternativas corretas e gera o gabarito.
 - Questões com várias corretas são impressas com “(marque todas as corretas)” e a resposta lida é a concatenação (ex.: `ACE`).
-- O gabarito gerado é preenchido automaticamente na aba **2 · Corrigir cartão** (formato `ACE,B,C,...`).
+- O gabarito gerado aparece em um campo copiável logo abaixo do botão, e também é preenchido
+  automaticamente na aba **2 · Corrigir cartão** (formato `ACE,B,C,...`).
+- Se alguma questão ficar sem `! CORRETAS:`, o gabarito mostra `?` no lugar e avisa quais questões faltam.
 
 O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta em branco. Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).

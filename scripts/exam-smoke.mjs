@@ -207,6 +207,17 @@ try {
       columns: result.layout.columns,
     };
   });
+  // Incomplete "! CORRETAS" must still produce a visible key with "?".
+  const partial = await page.evaluate(async () =>
+    window.__generateExam({
+      title: "Parcial",
+      questions: "? Q1\nA) a\nB) b\nC) c\n! CORRETAS: A\n? Q2\nA) a\nB) b\n! CORRETAS: B\n? Q3\nA) a\nB) b",
+    }),
+  );
+  console.log("gabarito parcial:", partial.keyText, "faltando:", JSON.stringify(partial.missing));
+  if (partial.keyText !== "A,B,?") failures.push(`gabarito parcial: esperado 'A,B,?', veio '${partial.keyText}'`);
+  if (JSON.stringify(partial.missing) !== "[3]") failures.push(`questões faltando: esperado [3], veio ${JSON.stringify(partial.missing)}`);
+
   console.log("120 questões:", JSON.stringify(big));
   if (big.columns !== 3) failures.push(`120 questões deveriam usar 3 colunas, usou ${big.columns}`);
   // One block per question keeps each row's option count independent.

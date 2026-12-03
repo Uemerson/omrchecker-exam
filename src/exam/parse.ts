@@ -124,9 +124,19 @@ export function answerToken(question: Question): string | null {
   return Array.from(new Set(question.correct)).sort().join("");
 }
 
-/** Full answer key as typed in the corrector, or null when incomplete. */
-export function buildAnswerKeyText(questions: Question[]): string | null {
-  const tokens = questions.map(answerToken);
-  if (tokens.some((token) => !token)) return null;
-  return tokens.join(",");
+/**
+ * Answer key text as typed in the corrector. Questions without `! CORRETAS`
+ * become "?" so the key is still visible, along with the list of missing ones.
+ */
+export function buildAnswerKeyText(questions: Question[]): { text: string; missing: number[] } {
+  const missing: number[] = [];
+  const tokens = questions.map((question, index) => {
+    const token = answerToken(question);
+    if (!token) {
+      missing.push(index + 1);
+      return "?";
+    }
+    return token;
+  });
+  return { text: tokens.join(","), missing };
 }

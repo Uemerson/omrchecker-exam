@@ -167,7 +167,7 @@ function fillForm(values: ExamFormValues) {
 
 async function buildExamFromForm(
   values: ExamFormValues,
-): Promise<{ result: GeneratedExam; keyText: string }> {
+): Promise<{ result: GeneratedExam; keyText: string; missing: number[] }> {
   const parsed = parseExamText(values.questions);
   if (parsed.errors.length > 0) {
     throw new Error(parsed.errors.slice(0, 3).join(" "));
@@ -180,10 +180,16 @@ async function buildExamFromForm(
 
   // Key: typed (advanced/test) or derived from the "! CORRETAS:" lines.
   let keyText = values.answerKey.trim();
-  if (!keyText) keyText = buildAnswerKeyText(parsed.questions) ?? "";
+  let missing: number[] = [];
+  if (!keyText) {
+    const derived = buildAnswerKeyText(parsed.questions);
+    keyText = derived.text;
+    missing = derived.missing;
+  }
 
+  const incomplete = !keyText || keyText.includes("?");
   let answerKey: string[] | undefined;
-  if (keyText) {
+  if (!incomplete) {
     answerKey = parseAnswerKey(keyText);
     if (answerKey.length !== parsed.questions.length) {
       throw new Error(
@@ -200,7 +206,7 @@ async function buildExamFromForm(
     blankSheets: values.blankSheets,
     answerKey,
   });
-  return { result, keyText };
+  return { result, keyText, missing };
 }
 
 function prefillCorrection(questionCount: number, keyText: string) {
@@ -222,17 +228,27 @@ async function onGenerateExam() {
   examStatus("Gerando PDF...");
   try {
     const values = readForm();
-    const { result, keyText } = await buildExamFromForm(values);
+    const { result, keyText, missing } = await buildExamFromForm(values);
     downloadBlob(result.pdf, `${slugify(values.title || "prova")}.pdf`);
     saveStoredExam(values);
-    prefillCorrection(result.questionCount, keyText);
     state.override = false;
-    showTab("correct");
-    status(
-      `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Envie a foto do cartão.`,
-      "ok",
-    );
-    examStatus("");
+
+    const box = $("#gabarito-box") as HTMLElement;
+    const out = $("#gabarito-out") as HTMLTextAreaElement;
+    out.value = keyText || "";
+    box.classList.remove("hidden");
+    if (missing.length > 0) {
+      examStatus(
+        `Gabarito incompleto: falta "! CORRETAS" nas questões ${missing.join(", ")}.`,
+        "warn",
+      );
+    } else {
+      prefillCorrection(result.questionCount, keyText);
+      examStatus(
+        `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Gabarito gerado abaixo.`,
+        "ok",
+      );
+    }
   } catch (error) {
     examStatus((error as Error).message, "err");
     console.error(error);
@@ -469,6 +485,14 @@ function buildUi() {
           <div class="row">
             <button id="exam-generate">Gerar PDF</button>
           </div>
+          <div id="gabarito-box" class="hidden">
+            <label class="field">Gabarito gerado (copie para a aba “Corrigir cartão”)
+              <textarea id="gabarito-out" rows="2" spellcheck="false"></textarea>
+            </label>
+            <div class="row">
+              <button id="gabarito-copy" class="ghost">Copiar gabarito</button>
+            </div>
+          </div>
           <div class="status" id="exam-status"></div>
         </section>
       </section>
@@ -513,6 +537,18 @@ function buildUi() {
   });
 
   ($("#exam-generate") as HTMLButtonElement).onclick = () => void onGenerateExam();
+
+  ($("#gabarito-copy") as HTMLButtonElement).onclick = async () => {
+    const out = $("#gabarito-out") as HTMLTextAreaElement;
+    if (!out.value.trim()) return;
+    try {
+      await navigator.clipboard.writeText(out.value.trim());
+    } catch {
+      out.select();
+      document.execCommand("copy");
+    }
+    examStatus("Gabarito copiado.", "ok");
+  };
 
   const keyInput = $("#key-input") as HTMLInputElement;
   keyInput.oninput = () => {
@@ -563,8 +599,8 @@ function buildUi() {
       answerKey: values.answerKey ?? "",
       blankSheets: values.blankSheets ?? 1,
     };
-    const { result, keyText } = await buildExamFromForm(merged);
-    prefillCorrection(result.questionCount, keyText);
+    const { result, keyText, missing } = await buildExamFromForm(merged);
+    if (missing.length === 0) prefillCorrection(result.questionCount, keyText);
     state.override = false;
     const layout = computeSheetLayout(result.questionCount);
     return {
@@ -574,6 +610,8 @@ function buildUi() {
       evaluation: result.evaluation,
       questionCount: result.questionCount,
       sheets: result.sheets,
+      keyText,
+      missing,
       layout: {
         columns: layout.columns,
         rowsPerColumn: layout.rowsPerColumn,
