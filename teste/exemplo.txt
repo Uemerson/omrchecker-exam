@@ -28,9 +28,8 @@ A) Oxigênio
 B) Hidrogênio
 C) Ferro
 D) Sódio
-E) Cálcio
-F) Argônio
-! CORRETAS: F
+E) Argônio
+! CORRETAS: E
 ? A água (H2O) é formada por?
 A) Sal e açúcar
 B) Hidrogênio e oxigênio

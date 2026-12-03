@@ -11,13 +11,13 @@ Gerado por `npm run fixtures` a partir de `exemplo.txt` + `gabarito.txt`.
 | `evaluation.json` | Gabarito (opcional) | — |
 | `marker.png` | Marcador de canto (opcional) | — |
 
-Gabarito: `ACE,B,C,D,F,B,C,B,D,C`
+Gabarito: `ACE,B,C,D,E,B,C,B,D,C`
 
 ## Como usar
 
 1. Abra o app: `npm run dev` → http://localhost:5173
 2. Aba **2 · Corrigir cartão**.
-3. Cole o gabarito `ACE,B,C,D,F,B,C,B,D,C` no campo **Gabarito**.
+3. Cole o gabarito `ACE,B,C,D,E,B,C,B,D,C` no campo **Gabarito**.
 4. Envie `cartao-completo.png` e clique em **Processar** → nota 10.
 5. Envie `cartao-uma-correta.png` → nota 1, com as demais questões vazias.
 

@@ -45,7 +45,8 @@
         "A",
         "B",
         "C",
-        "D"
+        "D",
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,
@@ -62,7 +63,9 @@
       "bubbleValues": [
         "A",
         "B",
-        "C"
+        "C",
+        "D",
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,
@@ -100,8 +103,7 @@
         "B",
         "C",
         "D",
-        "E",
-        "F"
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,
@@ -119,7 +121,8 @@
         "A",
         "B",
         "C",
-        "D"
+        "D",
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,
@@ -155,7 +158,9 @@
       "bubbleValues": [
         "A",
         "B",
-        "C"
+        "C",
+        "D",
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,
@@ -192,7 +197,8 @@
         "A",
         "B",
         "C",
-        "D"
+        "D",
+        "E"
       ],
       "bubblesGap": 13.5,
       "labelsGap": 13,

@@ -18,9 +18,9 @@ O app tem duas abas:
 - **1 · Gerar prova** — escreve a prova e baixa o PDF (questões + cartão-resposta).
 - **2 · Corrigir cartão** — envia a foto do cartão e devolve as respostas e a nota.
 
-O gabarito é opcional: sem ele você recebe as respostas lidas; com ele, a nota. O cartão
-carrega um QR com a própria geometria, então o corretor não precisa que a prova tenha sido
-gerada na mesma sessão, nem que você carregue template nenhum.
+O corretor precisa do gabarito: ele define quantas questões ler e quais são as respostas
+corretas. O cartão tem layout fixo (5 bolhas A–E por questão), então o app monta o template
+sozinho — não é preciso que a prova tenha sido gerada na mesma sessão nem carregar arquivos.
 
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 
@@ -65,6 +65,8 @@ D) 64
 - `?` começa uma questão, `A)`..`H)` são as alternativas (2 a 8 por questão).
 - `! CORRETAS: A, C, E` marca **uma ou várias** alternativas corretas e gera o gabarito.
 - Questões com várias corretas são impressas com “(marque todas as corretas)” e a resposta lida é a concatenação (ex.: `ACE`).
+- O cartão usa sempre 5 bolhas (A–E) por questão; questões com menos alternativas simplesmente
+  deixam as últimas bolhas sem uso. Máximo de 5 alternativas por questão.
 - O gabarito gerado aparece em um campo copiável logo abaixo do botão, e também é preenchido
   automaticamente na aba **2 · Corrigir cartão** (formato `ACE,B,C,...`).
 - Se alguma questão ficar sem `! CORRETAS:`, o gabarito mostra `?` no lugar e avisa quais questões faltam.
@@ -72,14 +74,14 @@ D) 64
 O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta em branco. Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
 
-O cartão-resposta termina com 4 marcadores de canto e um **QR** contendo
-`{ n: questões, o: [alternativas por questão] }`. Na aba **2 · Corrigir cartão**:
+O cartão-resposta termina com 4 marcadores de canto e uma grade de **5 bolhas por questão**
+(A–E). Na aba **2 · Corrigir cartão**:
 
-1. (opcional) cole o gabarito para receber a nota;
+1. cole o gabarito (`A,C,ACE,...`) — ele define o número de questões;
 2. envie a foto ou use a câmera;
 3. clique em **Processar**.
 
-O leitor decodifica o QR, monta o template exato e amostra só as bolhas realmente impressas.
+O leitor monta o template a partir do gabarito e amostra as bolhas do cartão.
 
 ## Fixtures prontas (`teste/`)
 
@@ -172,9 +174,8 @@ src/
     browser-image.ts    Blob/URL → Mat cinza
   exam/
     layout.ts           geometria do cartão (mesma usada no PDF e no template)
-    pdf.ts              jsPDF: questões + cartões + marcadores + QR
-    qr.ts               QR com a geometria (encode/decode) — independência do gerador
-    standalone.ts       template derivado do QR (ou do nº de questões)
+    pdf.ts              jsPDF: questões + cartões + marcadores
+    standalone.ts       template do cartão (layout fixo de 5 alternativas)
     marker.ts           marcador (PDF vetorial + PNG para o matcher)
     parse.ts            parser do formato de questões e gabarito
 scripts/

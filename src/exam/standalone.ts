@@ -8,7 +8,7 @@
  */
 import type { TemplateJson } from "../types";
 import { buildEvaluation, buildTemplate, computeSheetLayout } from "./layout";
-import { MAX_OPTIONS } from "./types";
+import { SHEET_OPTIONS } from "./types";
 
 export function buildTemplateFromCounts(optionCounts: number[]): TemplateJson {
   const layout = computeSheetLayout(optionCounts.length);
@@ -16,13 +16,9 @@ export function buildTemplateFromCounts(optionCounts: number[]): TemplateJson {
 }
 
 /** Fallback when the sheet has no readable QR: assumes a uniform option count. */
-export function buildSheetTemplate(questionCount: number, optionsPerQuestion = 5): TemplateJson {
-  const count = Math.min(MAX_OPTIONS, Math.max(2, optionsPerQuestion));
-  return buildTemplateFromCounts(Array.from({ length: questionCount }, () => count));
+export function buildSheetTemplate(questionCount: number): TemplateJson {
+  return buildTemplateFromCounts(Array.from({ length: questionCount }, () => SHEET_OPTIONS));
 }
 
-export function buildTemplateFromMeta(meta: { n: number; o: number[] }): TemplateJson {
-  return buildTemplateFromCounts(meta.o);
-}
 
 export { buildEvaluation };

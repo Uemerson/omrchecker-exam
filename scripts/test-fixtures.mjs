@@ -82,12 +82,11 @@ try {
   console.log("após reload →", afterReload.status, "| nota:", afterReload.score);
   if (afterReload.score !== 10) failures.push(`após reload: esperado 10, obtido ${afterReload.score}`);
 
-  // Without any answer key the sheet is still read (the QR carries the layout).
+  // The key is required: it also defines how many questions to read.
   await page.fill("#key-input", "");
-  const noKey = await processImage("teste/cartao-completo.png");
-  console.log("sem gabarito →", noKey.status, "| nota:", noKey.score);
-  if (noKey.score !== undefined) failures.push(`sem gabarito não deveria ter nota, veio ${noKey.score}`);
-  if (noKey.result?.q5 !== "F") failures.push(`sem gabarito q5: esperado F, veio '${noKey.result?.q5}'`);
+  const disabled = await page.locator("#run").isDisabled();
+  console.log("botão sem gabarito desabilitado:", disabled);
+  if (!disabled) failures.push("Processar deveria ficar desabilitado sem gabarito");
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {

@@ -51,13 +51,12 @@ B) Índico
 C) Ártico
 D) Pacífico
 E) Antártico
-? Q5 (6 alternativas) elemento químico do sal?
+? Q5 (5 alternativas) elemento químico do sal?
 A) Ouro
 B) Prata
 C) Ferro
 D) Sódio
-E) Cálcio
-F) Sódio e cloro
+E) Cloro
 ? Q6 (4 alternativas) H2O é?
 A) Sal
 B) Água
@@ -85,7 +84,7 @@ B) Espanhol
 C) Português
 D) Francês`;
 
-const answerKey = ["A", "B", "C", "D", "F", "B", "D", "B", "C", "C"];
+const answerKey = ["A", "B", "C", "D", "E", "B", "D", "B", "C", "C"];
 
 await sleep(1500);
 
@@ -120,10 +119,9 @@ try {
   const optionCounts = Object.values(generated.template.fieldBlocks).map(
     (block) => block.bubbleValues.length,
   );
-  console.log("alternativas por questão:", JSON.stringify(optionCounts));
-  const expectedCounts = [5, 4, 3, 5, 6, 4, 5, 3, 5, 4];
-  expectedCounts.forEach((count, i) => {
-    if (optionCounts[i] !== count) failures.push(`q${i + 1}: template com ${optionCounts[i]} alternativas, esperado ${count}`);
+  console.log("bolhas por questão:", JSON.stringify(optionCounts));
+  optionCounts.forEach((count, i) => {
+    if (count !== 5) failures.push(`q${i + 1}: template com ${count} bolhas, esperado 5 (layout fixo)`);
   });
 
   // Answer sheet is the last page.
@@ -173,7 +171,15 @@ try {
   await page.setInputFiles("#f-image", filledPath);
   await sleep(500);
   await page.locator("#run").click();
-  await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 120000 });
+  try {
+    await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 120000 });
+  } catch (error) {
+    console.log("status:", await page.textContent("#status"));
+    console.log("label:", await page.textContent("#current-exam"));
+    console.log("key:", await page.inputValue("#key-input"));
+    console.log("run disabled:", await page.locator("#run").isDisabled());
+    throw error;
+  }
   await sleep(300);
 
   const read = await page.evaluate(() => ({

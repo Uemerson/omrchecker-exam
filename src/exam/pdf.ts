@@ -4,7 +4,7 @@
  * generated sheet is readable by the OMR engine.
  */
 import { jsPDF } from "jspdf";
-import { ExamSpec, GeneratedExam, OPTION_LETTERS } from "./types";
+import { ExamSpec, GeneratedExam, OPTION_LETTERS, SHEET_OPTIONS } from "./types";
 import {
   buildEvaluation,
   buildTemplate,
@@ -16,7 +16,6 @@ import {
   toPage,
 } from "./layout";
 import { createMarkerBlob, MARKER_PATTERN } from "./marker";
-import { drawQr, encodeSheetMeta, type SheetMeta } from "./qr";
 
 const MARGIN_X = 44;
 const COL_GAP = 22;
@@ -71,12 +70,13 @@ function pageHeader(doc: jsPDF, spec: ExamSpec, pageNumber: number, withInstruct
 }
 
 function drawQuestionPages(doc: jsPDF, spec: ExamSpec): void {
-  const colWidth = (PAGE.width - MARGIN_X * 2 - COL_GAP) / 2;
+  const columns = spec.questionColumns === 2 ? 2 : 1;
+  const colWidth = (PAGE.width - MARGIN_X * 2 - COL_GAP * (columns - 1)) / columns;
   const bottom = PAGE.height - 48;
   let page = 1;
   let column = 0;
-  const startY = pageHeader(doc, spec, page, true);
-  let y = startY;
+  let contentTop = pageHeader(doc, spec, page, true);
+  let y = contentTop;
 
   spec.questions.forEach((question, index) => {
     doc.setFont("helvetica", "normal");
@@ -95,13 +95,14 @@ function drawQuestionPages(doc: jsPDF, spec: ExamSpec): void {
 
     if (y + height > bottom) {
       column += 1;
-      if (column > 1) {
+      if (column >= columns) {
         doc.addPage();
         page += 1;
         column = 0;
-        y = pageHeader(doc, spec, page, false);
+        contentTop = pageHeader(doc, spec, page, false);
+        y = contentTop;
       } else {
-        y = startY;
+        y = contentTop;
       }
     }
 
@@ -132,12 +133,11 @@ function drawQuestionPages(doc: jsPDF, spec: ExamSpec): void {
 function drawSheetHeader(
   doc: jsPDF,
   spec: ExamSpec,
-  meta: SheetMeta,
   student: string | undefined,
   index: number,
 ): void {
   const left = toPage(24, 22);
-  const textWidth = SHEET.width - 24 - 76;
+  const textWidth = SHEET.width - 48;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(20, 20, 20);
@@ -158,17 +158,13 @@ function drawSheetHeader(
     { maxWidth: textWidth },
   );
 
-  // Self-describing geometry: the reader rebuilds the template from this QR.
-  const qrSize = 64;
-  const qr = toPage(SHEET.width - qrSize - 4, 4);
-  drawQr(doc, encodeSheetMeta(meta), qr.x, qr.y, qrSize);
-
   doc.setFontSize(7);
   doc.setTextColor(130, 130, 130);
   doc.text(
     `Cartão-resposta · folha ${index + 1}`,
-    toPage(24, SHEET.height - 3).x,
-    toPage(24, SHEET.height - 3).y,
+    toPage(SHEET.width - 24, 56).x,
+    toPage(SHEET.width - 24, 56).y,
+    { align: "right" },
   );
 }
 
@@ -176,13 +172,12 @@ function drawAnswerSheet(
   doc: jsPDF,
   spec: ExamSpec,
   layout: ReturnType<typeof computeSheetLayout>,
-  meta: SheetMeta,
   student: string | undefined,
   index: number,
 ): void {
   doc.addPage();
   drawCornerMarkers(doc);
-  drawSheetHeader(doc, spec, meta, student, index);
+  drawSheetHeader(doc, spec, student, index);
 
   doc.setDrawColor(60, 60, 60);
   doc.setLineWidth(0.6);
@@ -197,10 +192,9 @@ function drawAnswerSheet(
     doc.setTextColor(70, 70, 70);
     doc.text(String(questionIndex + 1), labelX.x, labelX.y, { align: "right" });
 
-    const optionCount = spec.questions[questionIndex].options.length;
     doc.setFontSize(5.2);
     doc.setTextColor(110, 110, 110);
-    OPTION_LETTERS.slice(0, optionCount).forEach((letter, optionIndex) => {
+    OPTION_LETTERS.slice(0, SHEET_OPTIONS).forEach((letter, optionIndex) => {
       const bx = origin.x + optionIndex * (GRID.bubble + GRID.gap);
       const cx = bx + GRID.bubble / 2;
       const cy = origin.y + GRID.bubble / 2;
@@ -235,14 +229,9 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
   drawQuestionPages(doc, spec);
 
   const students = (spec.students ?? []).map((s) => s.trim()).filter(Boolean);
-  const meta: SheetMeta = {
-    v: 1,
-    n: spec.questions.length,
-    o: spec.questions.map((q) => q.options.length),
-  };
   const sheetCount = students.length > 0 ? students.length : Math.max(1, spec.blankSheets ?? 1);
   for (let i = 0; i < sheetCount; i++) {
-    drawAnswerSheet(doc, spec, layout, meta, students[i], i);
+    drawAnswerSheet(doc, spec, layout, students[i], i);
   }
 
   const pdf = doc.output("blob");

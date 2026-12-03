@@ -8,11 +8,9 @@ import {
   buildTemplateFromCounts,
   computeSheetLayout,
   createMarkerBlob,
-  decodeSheetMeta,
   generateExam,
   parseAnswerKey,
   parseExamText,
-  type SheetMeta,
 } from "./exam";
 import { loadAnswerKey, loadStoredExam, saveAnswerKey, saveStoredExam } from "./exam/store";
 import type { GeneratedExam } from "./exam";
@@ -146,6 +144,7 @@ interface ExamFormValues {
   students: string;
   answerKey: string;
   blankSheets: number;
+  questionColumns: 1 | 2;
 }
 
 function readForm(): ExamFormValues {
@@ -156,13 +155,20 @@ function readForm(): ExamFormValues {
     students: "",
     answerKey: "",
     blankSheets: 1,
+    questionColumns: ($("#exam-columns") as HTMLSelectElement).value === "2" ? 2 : 1,
   };
 }
 
-function fillForm(values: ExamFormValues) {
+function fillForm(values: {
+  title: string;
+  instructions: string;
+  questions: string;
+  questionColumns?: 1 | 2;
+}) {
   ($("#exam-title") as HTMLInputElement).value = values.title;
   ($("#exam-instructions") as HTMLTextAreaElement).value = values.instructions;
   ($("#exam-questions") as HTMLTextAreaElement).value = values.questions;
+  ($("#exam-columns") as HTMLSelectElement).value = String(values.questionColumns ?? 1);
 }
 
 async function buildExamFromForm(
@@ -205,16 +211,15 @@ async function buildExamFromForm(
     students,
     blankSheets: values.blankSheets,
     answerKey,
+    questionColumns: values.questionColumns,
   });
   return { result, keyText, missing };
 }
 
-function prefillCorrection(questionCount: number, keyText: string) {
-  if (keyText) {
-    ($("#key-input") as HTMLInputElement).value = keyText;
-    saveAnswerKey(keyText);
-  }
-  ($("#qcount-input") as HTMLInputElement).value = String(questionCount);
+function prefillCorrection(keyText: string) {
+  if (!keyText) return;
+  ($("#key-input") as HTMLInputElement).value = keyText;
+  saveAnswerKey(keyText);
   refreshRunState();
 }
 
@@ -243,7 +248,7 @@ async function onGenerateExam() {
         "warn",
       );
     } else {
-      prefillCorrection(result.questionCount, keyText);
+      prefillCorrection(keyText);
       examStatus(
         `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Gabarito gerado abaixo.`,
         "ok",
@@ -261,56 +266,32 @@ async function onGenerateExam() {
 
 function refreshRunState() {
   const runButton = document.querySelector("#run") as HTMLButtonElement | null;
-  if (runButton) runButton.disabled = !state.cv;
+  const key = (document.querySelector("#key-input") as HTMLInputElement | null)?.value ?? "";
+  if (runButton) runButton.disabled = !state.cv || !key.trim();
 }
 
 /**
  * The reader builds its own template from the answer key (or question count),
  * so it never depends on the generator having run in this session.
  */
-async function processorEngine(meta: SheetMeta | null): Promise<OmrEngine> {
+async function processorEngine(): Promise<OmrEngine> {
   const cv = state.cv;
   if (!cv) throw new Error("OpenCV ainda não carregado");
 
-  // Third-party template loaded in the advanced section wins.
+  // Test hook path: a sample engine was injected via __runSample.
   if (state.override && state.engine) return state.engine;
 
   const keyText = ($("#key-input") as HTMLInputElement).value.trim();
-  const countText = ($("#qcount-input") as HTMLInputElement).value.trim();
-  const key = keyText ? parseAnswerKey(keyText) : undefined;
-
-  let questionCount: number;
-  let optionCounts: number[];
-  let source: string;
-
-  if (meta) {
-    questionCount = meta.n;
-    optionCounts = meta.o;
-    source = "QR do cartão";
-  } else {
-    questionCount = key?.length ?? parseInt(countText, 10);
-    if (!questionCount || !Number.isFinite(questionCount) || questionCount < 1) {
-      throw new Error(
-        "Não consegui ler o QR do cartão. Informe o gabarito (ou o número de questões).",
-      );
-    }
-    optionCounts = Array.from({ length: questionCount }, () => 5);
-    source = "layout padrão (5 alternativas)";
+  if (!keyText) {
+    throw new Error("Informe o gabarito para ler o cartão.");
   }
+  const key = parseAnswerKey(keyText);
+  const questionCount = key.length;
+  saveAnswerKey(keyText);
 
-  const template = buildTemplateFromCounts(optionCounts);
+  const template = buildTemplateFromCounts(Array.from({ length: questionCount }, () => 5));
   const marker = await createMarkerBlob();
-
-  let evaluation: unknown;
-  let keyWarning = "";
-  if (key) {
-    if (key.length === questionCount) {
-      evaluation = buildEvaluation(questionCount, key);
-      saveAnswerKey(keyText);
-    } else {
-      keyWarning = ` Gabarito tem ${key.length} respostas, cartão tem ${questionCount}: não vou dar nota.`;
-    }
-  }
+  const evaluation = buildEvaluation(questionCount, key);
 
   state.engine = await OmrEngine.create({
     cv,
@@ -318,10 +299,7 @@ async function processorEngine(meta: SheetMeta | null): Promise<OmrEngine> {
     evaluation: evaluation as any,
     resolveAsset: () => sourceToGrayMat(cv, marker),
   });
-  setSheetLabel(
-    `Cartão de ${questionCount} questão(ões) · ${source}${key && !keyWarning ? " · com gabarito" : ""}${keyWarning}`,
-    keyWarning ? "warn" : "ok",
-  );
+  setSheetLabel(`Cartão de ${questionCount} questão(ões) · com gabarito`);
   return state.engine;
 }
 
@@ -402,15 +380,7 @@ async function processPending() {
   const cv = state.cv!;
   const mat = await sourceToGrayMat(cv, state.pendingImage, 2400);
   try {
-    let meta: SheetMeta | null = null;
-    if (!state.override) {
-      try {
-        meta = decodeSheetMeta(cv, mat);
-      } catch (error) {
-        console.warn("[omr] QR decode failed", error);
-      }
-    }
-    const engine = await processorEngine(meta);
+    const engine = await processorEngine();
     const result = engine.processMat(mat, state.pendingName ?? "omr");
     renderResult(result);
     (window as any).__result = result.concatenated;
@@ -481,6 +451,12 @@ function buildUi() {
           <h2>Dados da prova</h2>
           <label class="field">Título <input id="exam-title" placeholder="Prova de História — 1º bimestre"></label>
           <label class="field">Instruções (opcional) <textarea id="exam-instructions" rows="2" placeholder="Leia com atenção e marque uma única bolha por questão."></textarea></label>
+          <label class="field">Colunas das questões
+            <select id="exam-columns">
+              <option value="1" selected>1 coluna (largura total)</option>
+              <option value="2">2 colunas (meia largura)</option>
+            </select>
+          </label>
           <label class="field">Questões <textarea id="exam-questions" rows="12" spellcheck="false"></textarea></label>
           <div class="row">
             <button id="exam-generate">Gerar PDF</button>
@@ -503,8 +479,7 @@ function buildUi() {
             <section class="panel">
               <h2>Cartão-resposta</h2>
               <label class="field">Gabarito <input id="key-input" placeholder="A,B,C,D,E,A,B,C,D,E..."></label>
-              <p class="hint">O cartão traz a própria geometria no QR — o gabarito serve só para calcular a nota.</p>
-              <label class="field">Número de questões (só se o QR não for lido) <input id="qcount-input" type="number" min="1" placeholder="10"></label>
+              <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="file">foto do cartão <input type="file" id="f-image" accept="image/*"></label>
               <label class="file">câmera <input type="file" id="f-camera" accept="image/*" capture="environment"></label>
               <div class="row">
@@ -553,6 +528,7 @@ function buildUi() {
   const keyInput = $("#key-input") as HTMLInputElement;
   keyInput.oninput = () => {
     state.override = false;
+    refreshRunState();
   };
 
   const setImage = (file: File | undefined) => {
@@ -598,9 +574,10 @@ function buildUi() {
       students: values.students ?? "",
       answerKey: values.answerKey ?? "",
       blankSheets: values.blankSheets ?? 1,
+      questionColumns: values.questionColumns ?? 1,
     };
     const { result, keyText, missing } = await buildExamFromForm(merged);
-    if (missing.length === 0) prefillCorrection(result.questionCount, keyText);
+    if (missing.length === 0) prefillCorrection(keyText);
     state.override = false;
     const layout = computeSheetLayout(result.questionCount);
     return {

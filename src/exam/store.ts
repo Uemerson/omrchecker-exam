@@ -10,6 +10,7 @@ export interface StoredExam {
   students: string;
   answerKey: string;
   blankSheets: number;
+  questionColumns?: 1 | 2;
   savedAt?: string;
 }
 
@@ -49,6 +50,7 @@ export function loadStoredExam(): StoredExam | null {
       students: parsed.students ?? "",
       answerKey: parsed.answerKey ?? "",
       blankSheets: Number(parsed.blankSheets) > 0 ? Number(parsed.blankSheets) : 1,
+      questionColumns: parsed.questionColumns === 2 ? 2 : 1,
       savedAt: parsed.savedAt,
     };
   } catch {

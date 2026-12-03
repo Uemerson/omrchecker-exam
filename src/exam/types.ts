@@ -16,6 +16,8 @@ export interface ExamSpec {
   blankSheets?: number;
   /** 2 or 3 columns on the answer sheet (auto when omitted). */
   columns?: number;
+  /** Question pages: 1 column (full width) or 2 (half width). */
+  questionColumns?: 1 | 2;
 }
 
 export interface GeneratedExam {
@@ -29,5 +31,7 @@ export interface GeneratedExam {
 
 export const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
 export const MIN_OPTIONS = 2;
-export const MAX_OPTIONS = OPTION_LETTERS.length;
+/** Fixed sheet layout: every question row prints exactly this many bubbles. */
+export const SHEET_OPTIONS = 5;
+export const MAX_OPTIONS = SHEET_OPTIONS;
 export type OptionLetter = (typeof OPTION_LETTERS)[number];

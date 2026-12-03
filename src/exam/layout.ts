@@ -4,7 +4,7 @@
  * template.json is independent of paper margins and scanning resolution.
  */
 import type { TemplateJson } from "../types";
-import { OPTION_LETTERS } from "./types";
+import { OPTION_LETTERS, SHEET_OPTIONS } from "./types";
 
 export const PAGE = { width: 595, height: 842 }; // A4 in points
 export const MARKER = { inset: 42, size: 34 }; // centre inset / side, in points
@@ -64,12 +64,12 @@ export function computeSheetLayout(questionCount: number): SheetLayout {
 
 export function buildTemplate(optionCounts: number[], layout: SheetLayout): TemplateJson {
   const fieldBlocks: Record<string, any> = {};
-  // One block per question so each row can have its own number of alternatives.
-  optionCounts.forEach((optionCount, index) => {
+  // Uniform layout: every row has the same bubbles, so the reader needs no metadata.
+  optionCounts.forEach((_optionCount, index) => {
     const position = layout.positions[index];
     fieldBlocks[`Q${index + 1}`] = {
       fieldLabels: [`q${index + 1}`],
-      bubbleValues: OPTION_LETTERS.slice(0, optionCount),
+      bubbleValues: OPTION_LETTERS.slice(0, SHEET_OPTIONS),
       bubblesGap: GRID.bubble + GRID.gap,
       labelsGap: GRID.rowHeight,
       origin: [position.x, position.y],
