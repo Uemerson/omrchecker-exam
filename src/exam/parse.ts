@@ -1,11 +1,15 @@
 /**
- * Text format parser for quickly writing exams.
+ * Text format for writing exams.
  *
- *   # Título da prova
- *   ? Enunciado da questão 1
- *   A) alternativa
- *   B) alternativa
- *   ...
+ *   ? Quais são números primos?
+ *   A) 2
+ *   B) 4
+ *   C) 7
+ *   D) 9
+ *   E) 11
+ *   ! CORRETAS: A, C, E
+ *
+ * Lines starting with `#` are treated as comments (legacy title syntax).
  */
 import { MAX_OPTIONS, MIN_OPTIONS } from "./types";
 import type { Question } from "./types";
@@ -16,25 +20,37 @@ export interface ParsedExam {
   errors: string[];
 }
 
+const LETTERS = "ABCDEFGH";
+
 export function parseExamText(input: string): ParsedExam {
   const errors: string[] = [];
-  let title: string | undefined;
   const questions: Question[] = [];
   let current: Question | null = null;
 
-  const lines = input.split(/\r?\n/);
-  lines.forEach((rawLine, index) => {
+  input.split(/\r?\n/).forEach((rawLine, index) => {
     const line = rawLine.trim();
     if (!line) return;
 
-    if (line.startsWith("#")) {
-      title = line.replace(/^#+\s*/, "");
-      return;
-    }
+    if (line.startsWith("#")) return; // comment / legacy title
 
     if (line.startsWith("?")) {
       current = { text: line.replace(/^\?\s*/, ""), options: [] };
       questions.push(current);
+      return;
+    }
+
+    const correctMatch = /^!\s*CORRETAS?\s*:\s*(.*)$/i.exec(line);
+    if (correctMatch) {
+      if (!current) {
+        errors.push(`Linha ${index + 1}: "! CORRETAS" sem uma questão antes.`);
+        return;
+      }
+      const letters = (correctMatch[1].toUpperCase().match(/[A-H]/g) ?? []).sort();
+      if (letters.length === 0) {
+        errors.push(`Linha ${index + 1}: nenhuma alternativa indicada em "! CORRETAS".`);
+        return;
+      }
+      current.correct = Array.from(new Set(letters));
       return;
     }
 
@@ -52,7 +68,6 @@ export function parseExamText(input: string): ParsedExam {
       return;
     }
 
-    // Continuation line: append to the last option or to the question text.
     if (current) {
       if (current.options.length > 0) {
         current.options[current.options.length - 1] += ` ${line}`;
@@ -64,25 +79,54 @@ export function parseExamText(input: string): ParsedExam {
     }
   });
 
-  questions.forEach((q, i) => {
-    if (q.options.length < MIN_OPTIONS) {
-      errors.push(`Questão ${i + 1}: precisa de pelo menos ${MIN_OPTIONS} alternativas.`);
+  questions.forEach((question, index) => {
+    if (question.options.length < MIN_OPTIONS) {
+      errors.push(`Questão ${index + 1}: precisa de pelo menos ${MIN_OPTIONS} alternativas.`);
+    }
+    if (question.correct) {
+      const invalid = question.correct.filter(
+        (letter) => LETTERS.indexOf(letter) < 0 || LETTERS.indexOf(letter) >= question.options.length,
+      );
+      if (invalid.length > 0) {
+        errors.push(
+          `Questão ${index + 1}: correta(s) ${invalid.join(", ")} não existem (a questão tem ${question.options.length} alternativas).`,
+        );
+      }
     }
   });
 
   if (questions.length === 0) errors.push("Nenhuma questão encontrada (comece com '?').");
 
-  return { title, questions, errors };
+  return { questions, errors };
 }
 
-/** Accepts "A,B,C" or "ABCD" or one letter per line. */
-export function parseAnswerKey(input: string, count?: number): string[] {
-  const cleaned = input.replace(/[\s,;]+/g, "").toUpperCase();
-  const letters = cleaned.split("").filter((c) => /[A-H]/.test(c));
-  if (count !== undefined && letters.length !== count) {
-    throw new Error(
-      `Gabarito com ${letters.length} respostas, mas a prova tem ${count} questões.`,
-    );
-  }
-  return letters;
+/**
+ * Accepts "A,B,C" or "A,ACE,D" — one token per question, multiple correct
+ * letters inside a token (comma, pipe, plus, space or concatenated).
+ * Returns the answer of each question as a sorted concatenation, e.g. "ACE".
+ */
+export function parseAnswerKey(input: string): string[] {
+  const tokens = input
+    .split(/[,;\n]+/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+
+  return tokens.map((token) => {
+    const letters = token.toUpperCase().match(/[A-H]/g) ?? [];
+    if (letters.length === 0) throw new Error(`Resposta inválida no gabarito: '${token}'`);
+    return Array.from(new Set(letters)).sort().join("");
+  });
+}
+
+/** Answer token for a question, e.g. "ACE". */
+export function answerToken(question: Question): string | null {
+  if (!question.correct || question.correct.length === 0) return null;
+  return Array.from(new Set(question.correct)).sort().join("");
+}
+
+/** Full answer key as typed in the corrector, or null when incomplete. */
+export function buildAnswerKeyText(questions: Question[]): string | null {
+  const tokens = questions.map(answerToken);
+  if (tokens.some((token) => !token)) return null;
+  return tokens.join(",");
 }

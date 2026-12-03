@@ -27,11 +27,6 @@ const BUBBLE = 10;
 const GAP = 3.5;
 
 const questionsText = readFileSync(join(OUT_DIR, "exemplo.txt"), "utf8");
-const answerKey = readFileSync(join(OUT_DIR, "gabarito.txt"), "utf8")
-  .replace(/[\s,;]+/g, "")
-  .toUpperCase()
-  .split("")
-  .filter((c) => /[A-H]/.test(c));
 
 const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
   stdio: "ignore",
@@ -73,13 +68,16 @@ async function fillSheet(layout, basePath, outPath, marked) {
       }
     };
 
-    marked.forEach((letter, index) => {
-      if (!letter) return;
-      const optionIndex = "ABCDEFGH".indexOf(letter);
+    marked.forEach((token, index) => {
+      if (!token) return;
       const position = layout.positions[index];
-      const pageX = PAGE_INSET + position.x + optionIndex * (BUBBLE + GAP) + BUBBLE / 2;
-      const pageY = PAGE_INSET + position.y + BUBBLE / 2;
-      fillDisk(pageX * scale, pageY * scale, (BUBBLE / 2 - 0.6) * scale);
+      for (const letter of token) {
+        const optionIndex = "ABCDEFGH".indexOf(letter);
+        if (optionIndex < 0) continue;
+        const pageX = PAGE_INSET + position.x + optionIndex * (BUBBLE + GAP) + BUBBLE / 2;
+        const pageY = PAGE_INSET + position.y + BUBBLE / 2;
+        fillDisk(pageX * scale, pageY * scale, (BUBBLE / 2 - 0.6) * scale);
+      }
     });
 
     await image.write(outPath);
@@ -106,16 +104,21 @@ try {
   await page.locator('[data-tab="correct"]').click();
 
   const generated = await page.evaluate(
-    async ({ text, key }) =>
+    async (text) =>
       window.__generateExam({
-        title: "",
+        title: "Prova de exemplo — conhecimentos gerais",
         questions: text,
-        answerKey: key.join(","),
         students: "",
         blankSheets: 1,
       }),
-    { text: questionsText, key: answerKey },
+    questionsText,
   );
+
+  const answers = generated.evaluation?.options?.answers_in_order;
+  if (!answers || !Array.isArray(answers)) {
+    throw new Error("A prova não gerou gabarito — confira as linhas '! CORRETAS'.");
+  }
+  writeFileSync(join(OUT_DIR, "gabarito.txt"), answers.join(",") + "\n");
   const dir = mkdtempSync(join(tmpdir(), "omr-fixtures-"));
   const pdfPath = join(OUT_DIR, "prova.pdf");
   writeFileSync(pdfPath, Buffer.from(generated.pdfBase64, "base64"));
@@ -131,12 +134,12 @@ try {
   const completePath = join(OUT_DIR, "cartao-completo.png");
   const onePath = join(OUT_DIR, "cartao-uma-correta.png");
 
-  await fillSheet(generated.layout, blankSheet, completePath, answerKey);
+  await fillSheet(generated.layout, blankSheet, completePath, answers);
   await fillSheet(
     generated.layout,
     blankSheet,
     onePath,
-    answerKey.map((letter, i) => (i === 0 ? letter : null)),
+    answers.map((answer, i) => (i === 0 ? answer : null)),
   );
 
   // Also save the reader inputs so the fixtures can be used without regenerating.
@@ -155,17 +158,18 @@ try {
   const complete = await readSheet(completePath);
   const one = await readSheet(onePath);
 
-  console.log(`prova.pdf: ${pages} páginas, ${answerKey.length} questões`);
+  console.log(`prova.pdf: ${pages} páginas, ${answers.length} questões`);
+  console.log(`gabarito: ${answers.join(",")}`);
   console.log("cartao-completo  →", JSON.stringify(complete.result), "| nota:", complete.score);
   console.log("cartao-uma-correta →", JSON.stringify(one.result), "| nota:", one.score);
 
-  if (complete.score !== answerKey.length) failures.push(`cartão completo deveria ter nota ${answerKey.length}, obteve ${complete.score}`);
+  if (complete.score !== answers.length) failures.push(`cartão completo deveria ter nota ${answers.length}, obteve ${complete.score}`);
   if (one.score !== 1) failures.push(`cartão com uma correta deveria ter nota 1, obteve ${one.score}`);
-  answerKey.forEach((letter, i) => {
-    if (complete.result?.[`q${i + 1}`] !== letter) failures.push(`completo q${i + 1}: esperado ${letter}, lido ${complete.result?.[`q${i + 1}`]}`);
+  answers.forEach((answer, i) => {
+    if (complete.result?.[`q${i + 1}`] !== answer) failures.push(`completo q${i + 1}: esperado ${answer}, lido ${complete.result?.[`q${i + 1}`]}`);
   });
-  if (one.result?.q1 !== answerKey[0]) failures.push(`uma-correta q1: esperado ${answerKey[0]}, lido ${one.result?.q1}`);
-  for (let i = 2; i <= answerKey.length; i++) {
+  if (one.result?.q1 !== answers[0]) failures.push(`uma-correta q1: esperado ${answers[0]}, lido ${one.result?.q1}`);
+  for (let i = 2; i <= answers.length; i++) {
     if (one.result?.[`q${i}`] !== "") failures.push(`uma-correta q${i} deveria estar em branco, lido '${one.result?.[`q${i}`]}'`);
   }
 
@@ -177,21 +181,21 @@ Gerado por \`npm run fixtures\` a partir de \`exemplo.txt\` + \`gabarito.txt\`.
 
 | Arquivo | O que é | Resultado esperado no corretor |
 |---|---|---|
-| \`prova.pdf\` | Prova (${answerKey.length} questões) + cartão-resposta em branco | — |
-| \`cartao-completo.png\` | Cartão com **todas as respostas corretas** | **nota ${answerKey.length}** |
+| \`prova.pdf\` | Prova (${answers.length} questões) + cartão-resposta em branco | — |
+| \`cartao-completo.png\` | Cartão com **todas as respostas corretas** | **nota ${answers.length}** |
 | \`cartao-uma-correta.png\` | Cartão com **só a questão 1** respondida (correta) | **nota 1** |
 | \`template.json\` | Template do cartão (opcional, para ferramentas externas) | — |
 | \`evaluation.json\` | Gabarito (opcional) | — |
 | \`marker.png\` | Marcador de canto (opcional) | — |
 
-Gabarito: \`${answerKey.join(",")}\`
+Gabarito: \`${answers.join(",")}\`
 
 ## Como usar
 
 1. Abra o app: \`npm run dev\` → http://localhost:5173
 2. Aba **2 · Corrigir cartão**.
-3. Cole o gabarito \`${answerKey.join(",")}\` no campo **Gabarito**.
-4. Envie \`cartao-completo.png\` e clique em **Processar** → nota ${answerKey.length}.
+3. Cole o gabarito \`${answers.join(",")}\` no campo **Gabarito**.
+4. Envie \`cartao-completo.png\` e clique em **Processar** → nota ${answers.length}.
 5. Envie \`cartao-uma-correta.png\` → nota 1, com as demais questões vazias.
 
 O cartão tem um QR com a própria geometria, então o corretor não precisa que a prova

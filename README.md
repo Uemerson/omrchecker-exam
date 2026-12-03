@@ -47,19 +47,25 @@ Aba **1 · Gerar prova**:
 Formato:
 
 ```
-# Título da prova
-? Enunciado da questão 1
-A) alternativa
-B) alternativa
-C) alternativa
-D) alternativa
-E) alternativa
-? Enunciado da questão 2
-A) ...
+? Quais são números primos?
+A) 2
+B) 4
+C) 7
+D) 9
+E) 11
+! CORRETAS: A, C, E
+? Quanto é 7 x 8?
+A) 54
+B) 56
+C) 48
+D) 64
+! CORRETAS: B
 ```
 
-Cada questão pode ter de 2 a 8 alternativas; o cartão e o `template.json` se ajustam sozinhos.
-A letra do gabarito precisa existir na questão (ex.: questão com 3 alternativas aceita A, B ou C).
+- `?` começa uma questão, `A)`..`H)` são as alternativas (2 a 8 por questão).
+- `! CORRETAS: A, C, E` marca **uma ou várias** alternativas corretas e gera o gabarito.
+- Questões com várias corretas são impressas com “(marque todas as corretas)” e a resposta lida é a concatenação (ex.: `ACE`).
+- O gabarito gerado é preenchido automaticamente na aba **2 · Corrigir cartão** (formato `ACE,B,C,...`).
 
 O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta em branco. Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).

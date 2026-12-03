@@ -81,7 +81,8 @@ function drawQuestionPages(doc: jsPDF, spec: ExamSpec): void {
   spec.questions.forEach((question, index) => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
-    const questionLines = doc.splitTextToSize(`${index + 1}. ${question.text}`, colWidth);
+    const note = (question.correct?.length ?? 0) > 1 ? "  (marque todas as corretas)" : "";
+    const questionLines = doc.splitTextToSize(`${index + 1}. ${question.text}${note}`, colWidth);
 
     doc.setFontSize(9);
     const optionLines: string[] = [];
@@ -215,13 +216,15 @@ export async function generateExam(spec: ExamSpec): Promise<GeneratedExam> {
   }
 
   if (spec.answerKey) {
-    spec.answerKey.forEach((letter, index) => {
+    spec.answerKey.forEach((token, index) => {
       const optionCount = spec.questions[index].options.length;
-      const optionIndex = OPTION_LETTERS.indexOf(letter as (typeof OPTION_LETTERS)[number]);
-      if (optionIndex < 0 || optionIndex >= optionCount) {
-        throw new Error(
-          `Gabarito da questão ${index + 1} inválido: '${letter}' não existe (a questão tem ${optionCount} alternativas).`,
-        );
+      for (const letter of token) {
+        const optionIndex = OPTION_LETTERS.indexOf(letter as (typeof OPTION_LETTERS)[number]);
+        if (optionIndex < 0 || optionIndex >= optionCount) {
+          throw new Error(
+            `Gabarito da questão ${index + 1} inválido: '${letter}' não existe (a questão tem ${optionCount} alternativas).`,
+          );
+        }
       }
     });
   }

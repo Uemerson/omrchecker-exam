@@ -14,7 +14,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const PORT = 4188;
-const KEY = readFileSync("teste/gabarito.txt", "utf8").replace(/[\s,;]+/g, "");
+const KEY = readFileSync("teste/gabarito.txt", "utf8").trim();
 
 const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
   stdio: "ignore",
@@ -74,7 +74,7 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__cvReady === true, null, { timeout: 120000 });
   const restoredKey = await page.inputValue("#key-input");
-  if (restoredKey.replace(/[\s,;]+/g, "") !== KEY) {
+  if (restoredKey.replace(/\s/g, "") !== KEY.replace(/\s/g, "")) {
     failures.push(`gabarito não restaurado após reload ('${restoredKey}')`);
   }
   await page.locator('[data-tab="correct"]').click();

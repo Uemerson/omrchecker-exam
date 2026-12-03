@@ -14,15 +14,15 @@
       "q10"
     ],
     "answers_in_order": [
-      "A",
+      "ACE",
       "B",
       "C",
       "D",
       "F",
       "B",
-      "D",
-      "B",
       "C",
+      "B",
+      "D",
       "C"
     ],
     "should_explain_scoring": true

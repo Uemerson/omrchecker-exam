@@ -1,6 +1,8 @@
 export interface Question {
   text: string;
   options: string[];
+  /** Letters of the correct alternatives (one or more). */
+  correct?: string[];
 }
 
 export interface ExamSpec {

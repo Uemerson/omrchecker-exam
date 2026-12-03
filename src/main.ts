@@ -3,6 +3,7 @@ import { loadOpenCV } from "./opencv";
 import { OmrEngine } from "./engine";
 import { sourceToGrayMat, matToCanvas, matToDataUrl } from "./adapters/browser-image";
 import {
+  buildAnswerKeyText,
   buildEvaluation,
   buildTemplateFromCounts,
   computeSheetLayout,
@@ -35,25 +36,27 @@ const SAMPLES = [
   },
 ] as const;
 
-const DEFAULT_QUESTIONS = `# Prova de exemplo
+const DEFAULT_QUESTIONS = `? Quais são números primos?
+A) 2
+B) 4
+C) 7
+D) 9
+E) 11
+! CORRETAS: A, C, E
 ? Qual é a capital do Brasil?
 A) Rio de Janeiro
 B) São Paulo
 C) Brasília
 D) Salvador
 E) Recife
+! CORRETAS: C
 ? Quanto é 7 x 8?
 A) 54
 B) 56
 C) 48
 D) 64
 E) 42
-? Qual planeta é conhecido como planeta vermelho?
-A) Vênus
-B) Júpiter
-C) Marte
-D) Mercúrio
-E) Saturno`;
+! CORRETAS: B`;
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector(sel);
@@ -162,20 +165,34 @@ function fillForm(values: ExamFormValues) {
   ($("#exam-questions") as HTMLTextAreaElement).value = values.questions;
 }
 
-async function buildExamFromForm(values: ExamFormValues): Promise<GeneratedExam> {
+async function buildExamFromForm(
+  values: ExamFormValues,
+): Promise<{ result: GeneratedExam; keyText: string }> {
   const parsed = parseExamText(values.questions);
   if (parsed.errors.length > 0) {
     throw new Error(parsed.errors.slice(0, 3).join(" "));
   }
-  const title = (values.title || parsed.title || "Prova").trim();
+  const title = (values.title || "Prova").trim();
   const students = values.students
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const keyText = values.answerKey.trim();
-  const answerKey = keyText ? parseAnswerKey(keyText, parsed.questions.length) : undefined;
 
-  return generateExam({
+  // Key: typed (advanced/test) or derived from the "! CORRETAS:" lines.
+  let keyText = values.answerKey.trim();
+  if (!keyText) keyText = buildAnswerKeyText(parsed.questions) ?? "";
+
+  let answerKey: string[] | undefined;
+  if (keyText) {
+    answerKey = parseAnswerKey(keyText);
+    if (answerKey.length !== parsed.questions.length) {
+      throw new Error(
+        `Gabarito tem ${answerKey.length} respostas, mas a prova tem ${parsed.questions.length} questões.`,
+      );
+    }
+  }
+
+  const result = await generateExam({
     title,
     instructions: values.instructions.trim() || undefined,
     questions: parsed.questions,
@@ -183,13 +200,13 @@ async function buildExamFromForm(values: ExamFormValues): Promise<GeneratedExam>
     blankSheets: values.blankSheets,
     answerKey,
   });
+  return { result, keyText };
 }
 
-function prefillCorrection(values: ExamFormValues, questionCount: number) {
-  const keyInput = $("#key-input") as HTMLInputElement;
-  if (values.answerKey.trim()) {
-    keyInput.value = values.answerKey.trim();
-    saveAnswerKey(values.answerKey.trim());
+function prefillCorrection(questionCount: number, keyText: string) {
+  if (keyText) {
+    ($("#key-input") as HTMLInputElement).value = keyText;
+    saveAnswerKey(keyText);
   }
   ($("#qcount-input") as HTMLInputElement).value = String(questionCount);
   refreshRunState();
@@ -205,10 +222,10 @@ async function onGenerateExam() {
   examStatus("Gerando PDF...");
   try {
     const values = readForm();
-    const result = await buildExamFromForm(values);
+    const { result, keyText } = await buildExamFromForm(values);
     downloadBlob(result.pdf, `${slugify(values.title || "prova")}.pdf`);
     saveStoredExam(values);
-    prefillCorrection(values, result.questionCount);
+    prefillCorrection(result.questionCount, keyText);
     state.override = false;
     showTab("correct");
     status(
@@ -447,11 +464,8 @@ function buildUi() {
         <section class="panel">
           <h2>Dados da prova</h2>
           <label class="field">Título <input id="exam-title" placeholder="Prova de História — 1º bimestre"></label>
+          <label class="field">Instruções (opcional) <textarea id="exam-instructions" rows="2" placeholder="Leia com atenção e marque uma única bolha por questão."></textarea></label>
           <label class="field">Questões <textarea id="exam-questions" rows="12" spellcheck="false"></textarea></label>
-          <details class="more">
-            <summary>Instruções (opcional)</summary>
-            <label class="field">Instruções <textarea id="exam-instructions" rows="2" placeholder="Leia com atenção..."></textarea></label>
-          </details>
           <div class="row">
             <button id="exam-generate">Gerar PDF</button>
           </div>
@@ -549,8 +563,8 @@ function buildUi() {
       answerKey: values.answerKey ?? "",
       blankSheets: values.blankSheets ?? 1,
     };
-    const result = await buildExamFromForm(merged);
-    prefillCorrection(merged, result.questionCount);
+    const { result, keyText } = await buildExamFromForm(merged);
+    prefillCorrection(result.questionCount, keyText);
     state.override = false;
     const layout = computeSheetLayout(result.questionCount);
     return {
