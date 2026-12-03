@@ -66,6 +66,22 @@ Junto com o PDF são gerados, na memória e já carregados no corretor:
 
 Ou seja: gera a prova e, na sequência, já manda a foto do cartão preenchido para corrigir.
 
+## Fixtures prontas (`teste/`)
+
+```bash
+npm run fixtures
+```
+
+Lê `teste/exemplo.txt` + `teste/gabarito.txt` e gera, já validando pelo motor:
+
+| Arquivo | Resultado esperado |
+|---|---|
+| `teste/prova.pdf` | prova de 10 questões + cartão-resposta em branco |
+| `teste/cartao-completo.png` | todas as respostas corretas → **nota 10** |
+| `teste/cartao-uma-correta.png` | só a questão 1 respondida → **nota 1** |
+
+Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
+
 ## Uso como biblioteca
 
 ```ts

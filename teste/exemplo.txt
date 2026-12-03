@@ -1,0 +1,55 @@
+# Prova de exemplo — conhecimentos gerais
+? Qual é a capital do Brasil?
+A) Rio de Janeiro
+B) São Paulo
+C) Brasília
+D) Salvador
+E) Recife
+? Quanto é 7 x 8?
+A) 54
+B) 56
+C) 48
+D) 64
+? Qual planeta é conhecido como planeta vermelho?
+A) Vênus
+B) Júpiter
+C) Marte
+? Qual é o maior oceano do mundo?
+A) Atlântico
+B) Índico
+C) Ártico
+D) Pacífico
+E) Antártico
+? Qual destes é um gás nobre?
+A) Oxigênio
+B) Hidrogênio
+C) Ferro
+D) Sódio
+E) Cálcio
+F) Argônio
+? A água (H2O) é formada por?
+A) Sal e açúcar
+B) Hidrogênio e oxigênio
+C) Carbono e ferro
+D) Sódio e cloro
+? Quantos dias tem uma semana?
+A) 5
+B) 6
+C) 7
+D) 8
+E) 9
+? Qual é a cor do céu em um dia limpo?
+A) Verde
+B) Azul
+C) Vermelho
+? Em que continente fica o Brasil?
+A) Europa
+B) África
+C) Ásia
+D) América do Sul
+E) Oceania
+? Qual é o idioma oficial do Brasil?
+A) Inglês
+B) Espanhol
+C) Português
+D) Francês
