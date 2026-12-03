@@ -99,6 +99,21 @@ Lê `teste/exemplo.txt` + `teste/gabarito.txt` e gera, já validando pelo motor:
 
 Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
 
+### Cartões de 250 questões (`teste/grande/`)
+
+```bash
+npm run fixtures:set
+```
+
+A partir de `teste/grande/gabarito.txt` (250 questões, com respostas simples e múltiplas) gera:
+
+| Arquivo | Preenchimento | Nota |
+|---|---|---|
+| `cartao-100.png` | todas corretas | 250 |
+| `cartao-parcial.png` | ~50% respondido aleatoriamente | aleatória (ex.: 7) |
+| `cartao-10.png` | 10% de acertos | 25 |
+| `cartao-30.png` | 30% de acertos | 75 |
+
 ## Uso como biblioteca
 
 ```ts
