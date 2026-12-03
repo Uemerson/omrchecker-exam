@@ -21,3 +21,5 @@ export {
 export { CONFIG_DEFAULTS, withConfigDefaults, withTemplateDefaults } from "./config/defaults";
 export { sourceToGrayMat, matToCanvas, matToDataUrl, type ImageSource } from "./adapters/browser-image";
 export * from "./types";
+export { generateExam, parseExamText, parseAnswerKey } from "./exam";
+export type { ExamSpec, Question, GeneratedExam } from "./exam";

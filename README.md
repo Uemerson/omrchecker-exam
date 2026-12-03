@@ -29,6 +29,40 @@ O demo abre com três cartões reais do repositório original (template, `evalua
 
 Tempo de leitura no navegador: ~200–320 ms por folha (depois do OpenCV carregado).
 
+## Gerar prova + cartão-resposta
+
+No demo, painel **"Criar prova"**:
+
+1. escreva as questões no formato abaixo (ou deixe o exemplo que já vem);
+2. opcionalmente informe os alunos (um por linha) e o gabarito (`A,B,C,D,E...`);
+3. clique em **Gerar PDF**.
+
+Formato:
+
+```
+# Título da prova
+? Enunciado da questão 1
+A) alternativa
+B) alternativa
+C) alternativa
+D) alternativa
+E) alternativa
+? Enunciado da questão 2
+A) ...
+```
+
+O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta por aluno
+(ou N cartões em branco). Cada cartão tem 4 marcadores de canto, 5 alternativas por questão e
+capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
+
+Junto com o PDF são gerados, na memória e já carregados no corretor:
+
+- `template.json` — coordenadas das bolhas, compatível com o motor de leitura;
+- `evaluation.json` — quando você informa o gabarito;
+- a imagem do marcador (`marker.png`).
+
+Ou seja: gera a prova e, na sequência, já manda a foto do cartão preenchido para corrigir.
+
 ## Uso como biblioteca
 
 ```ts
@@ -102,9 +136,15 @@ src/
     parsing.ts          ranges, concatenação, CSV de gabarito
   adapters/
     browser-image.ts    Blob/URL → Mat cinza
+  exam/
+    layout.ts           geometria do cartão (mesma usada no PDF e no template)
+    pdf.ts              jsPDF: questões + cartões + marcadores
+    marker.ts           marcador (PDF vetorial + PNG para o matcher)
+    parse.ts            parser do formato de questões e gabarito
 scripts/
   copy-opencv.mjs       copia o bundle para public/vendor
   browser-smoke.mjs     teste end-to-end em Chromium headless
+  exam-smoke.mjs        gera PDF, rasteriza com pdftoppm e lê o cartão de volta
 public/samples/         imagens e templates do repositório original
 ```
 

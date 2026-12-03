@@ -2,6 +2,8 @@ import "./styles.css";
 import { loadOpenCV } from "./opencv";
 import { OmrEngine } from "./engine";
 import { sourceToGrayMat, matToCanvas, matToDataUrl } from "./adapters/browser-image";
+import { computeSheetLayout, generateExam, parseAnswerKey, parseExamText } from "./exam";
+import type { GeneratedExam } from "./exam";
 import type { Cv, EvaluationJson, Mat, ProcessResult, TemplateJson } from "./types";
 
 const SAMPLES = [
@@ -38,6 +40,7 @@ interface State {
   customEvaluation?: EvaluationJson;
   pendingImage?: Blob | string;
   pendingName?: string;
+  generated?: GeneratedExam;
 }
 
 const state: State = {};
@@ -91,6 +94,134 @@ async function buildCustomEngine(): Promise<void> {
     },
   });
   state.sampleBase = undefined;
+}
+
+// --- Exam generation -------------------------------------------------------
+
+function examStatus(message: string, kind: "ok" | "err" | "warn" | "" = "") {
+  const el = document.querySelector("#exam-status");
+  if (!el) return;
+  el.textContent = message;
+  el.className = `status ${kind}`;
+}
+
+function slugify(value: string): string {
+  return (
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "prova"
+  );
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+interface ExamFormValues {
+  title: string;
+  instructions: string;
+  questions: string;
+  students: string;
+  answerKey: string;
+  blankSheets: number;
+}
+
+async function buildExamFromForm(values: ExamFormValues): Promise<GeneratedExam> {
+  const parsed = parseExamText(values.questions);
+  if (parsed.errors.length > 0) {
+    throw new Error(parsed.errors.slice(0, 3).join(" "));
+  }
+  const title = (values.title || parsed.title || "Prova").trim();
+  const students = values.students
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const keyText = values.answerKey.trim();
+  const answerKey = keyText ? parseAnswerKey(keyText, parsed.questions.length) : undefined;
+
+  return generateExam({
+    title,
+    instructions: values.instructions.trim() || undefined,
+    questions: parsed.questions,
+    students,
+    blankSheets: values.blankSheets,
+    answerKey,
+  });
+}
+
+async function useGeneratedExam(result: GeneratedExam) {
+  const cv = state.cv;
+  if (!cv) throw new Error("OpenCV ainda não carregado");
+  state.generated = result;
+  state.customTemplate = result.template as TemplateJson;
+  state.customEvaluation = result.evaluation as EvaluationJson | undefined;
+  state.customMarker = new File([result.marker], "marker.png", { type: "image/png" });
+  await buildCustomEngine();
+  status("Template da prova gerada carregado no corretor. Envie a foto do cartão.", "ok");
+}
+
+async function onGenerateExam() {
+  const values: ExamFormValues = {
+    title: ($("#exam-title") as HTMLInputElement).value,
+    instructions: ($("#exam-instructions") as HTMLTextAreaElement).value,
+    questions: ($("#exam-questions") as HTMLTextAreaElement).value,
+    students: ($("#exam-students") as HTMLTextAreaElement).value,
+    answerKey: ($("#exam-key") as HTMLInputElement).value,
+    blankSheets: parseInt(($("#exam-sheets") as HTMLInputElement).value || "1", 10),
+  };
+
+  if (!state.cv) {
+    examStatus("Aguarde o OpenCV carregar.", "err");
+    return;
+  }
+
+  const button = $("#exam-generate") as HTMLButtonElement;
+  button.disabled = true;
+  examStatus("Gerando PDF...");
+  try {
+    const result = await buildExamFromForm(values);
+    await useGeneratedExam(result);
+    const name = slugify(values.title || "prova");
+    downloadBlob(result.pdf, `${name}.pdf`);
+    const useButton = $("#exam-use") as HTMLButtonElement;
+    useButton.disabled = false;
+    (window as any).__examResult = {
+      template: result.template,
+      evaluation: result.evaluation,
+      questionCount: result.questionCount,
+      sheets: result.sheets,
+    };
+    examStatus(
+      `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Template já carregado no corretor.`,
+      "ok",
+    );
+  } catch (error) {
+    examStatus((error as Error).message, "err");
+    console.error(error);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderResult(result: ProcessResult) {
@@ -210,6 +341,22 @@ function buildUi() {
     <main>
       <div>
         <section class="panel">
+          <h2>Criar prova</h2>
+          <label class="field">Título <input id="exam-title" placeholder="Prova de História — 1º bimestre"></label>
+          <label class="field">Instruções (opcional) <textarea id="exam-instructions" rows="2" placeholder="Leia com atenção..."></textarea></label>
+          <label class="field">Questões <textarea id="exam-questions" rows="9" spellcheck="false"></textarea></label>
+          <p class="hint">Formato: <code># título</code> · <code>? enunciado</code> · <code>A) alternativa</code> (até E).</p>
+          <label class="field">Alunos (um por linha, opcional) <textarea id="exam-students" rows="2" placeholder="Ana Silva&#10;Bruno Souza"></textarea></label>
+          <label class="field">Gabarito (opcional) <input id="exam-key" placeholder="A,B,C,D,E..."></label>
+          <label class="field">Cartões em branco <input id="exam-sheets" type="number" min="1" max="60" value="1"></label>
+          <div class="row">
+            <button id="exam-generate">Gerar PDF</button>
+            <button id="exam-use" class="ghost" disabled>Usar no corretor</button>
+          </div>
+          <div class="status" id="exam-status"></div>
+        </section>
+
+        <section class="panel">
           <h2>Samples</h2>
           <div class="row" id="samples"></div>
           <div class="status" id="status">Carregando OpenCV.js (~10 MB)...</div>
@@ -244,6 +391,66 @@ function buildUi() {
       </div>
     </main>
   `;
+
+  const defaultQuestions = `# Prova de exemplo
+? Qual é a capital do Brasil?
+A) Rio de Janeiro
+B) São Paulo
+C) Brasília
+D) Salvador
+E) Recife
+? Quanto é 7 x 8?
+A) 54
+B) 56
+C) 48
+D) 64
+E) 42
+? Qual planeta é conhecido como planeta vermelho?
+A) Vênus
+B) Júpiter
+C) Marte
+D) Mercúrio
+E) Saturno`;
+  ($("#exam-questions") as HTMLTextAreaElement).value = defaultQuestions;
+
+  ($("#exam-generate") as HTMLButtonElement).onclick = () => void onGenerateExam();
+  ($("#exam-use") as HTMLButtonElement).onclick = async () => {
+    if (!state.generated) return;
+    try {
+      await useGeneratedExam(state.generated);
+    } catch (error) {
+      examStatus((error as Error).message, "err");
+    }
+  };
+
+  // Test hook: same pipeline as the button, without the download.
+  (window as any).__generateExam = async (values: Partial<ExamFormValues> = {}) => {
+    const merged: ExamFormValues = {
+      title: values.title ?? "Prova",
+      instructions: values.instructions ?? "",
+      questions: values.questions ?? defaultQuestions,
+      students: values.students ?? "",
+      answerKey: values.answerKey ?? "",
+      blankSheets: values.blankSheets ?? 1,
+    };
+    const result = await buildExamFromForm(merged);
+    await useGeneratedExam(result);
+    const layout = computeSheetLayout(result.questionCount);
+    return {
+      pdfBase64: await blobToBase64(result.pdf),
+      markerBase64: await blobToBase64(result.marker),
+      template: result.template,
+      evaluation: result.evaluation,
+      questionCount: result.questionCount,
+      sheets: result.sheets,
+      layout: {
+        columns: layout.columns,
+        rowsPerColumn: layout.rowsPerColumn,
+        columnWidth: layout.columnWidth,
+        positions: layout.positions,
+      },
+    };
+  };
 
   const samplesEl = $("#samples");
   for (const sample of SAMPLES) {

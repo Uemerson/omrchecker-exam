@@ -1,0 +1,221 @@
+/**
+ * End-to-end test of the exam generator:
+ *  1. generates a PDF (questions + answer sheet) in the browser
+ *  2. rasterises the answer-sheet page with pdftoppm
+ *  3. feeds it back through the OMR engine using the generated template
+ *  4. compares the read answers with the answer key
+ *
+ * Usage: npm run test:exam
+ */
+import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Jimp } from "jimp";
+import { chromium } from "playwright";
+
+const PORT = 4186;
+const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
+  stdio: "ignore",
+});
+const cleanup = () => {
+  try {
+    server.kill("SIGTERM");
+  } catch {
+    /* ignore */
+  }
+};
+process.on("exit", cleanup);
+
+const questions = `# Prova gerada pelo teste
+? Questão 1 — capital do Brasil?
+A) Rio de Janeiro
+B) São Paulo
+C) Brasília
+D) Salvador
+E) Recife
+? Questão 2 — 7 x 8?
+A) 54
+B) 56
+C) 48
+D) 64
+E) 42
+? Questão 3 — planeta vermelho?
+A) Vênus
+B) Júpiter
+C) Marte
+D) Mercúrio
+E) Saturno
+? Questão 4 — maior oceano?
+A) Atlântico
+B) Índico
+C) Ártico
+D) Pacífico
+E) Antártico
+? Questão 5 — autor de Dom Casmurro?
+A) Machado de Assis
+B) Aluísio Azevedo
+C) José de Alencar
+D) Lima Barreto
+E) Graciliano Ramos
+? Questão 6 — H2O é?
+A) Sal
+B) Água
+C) Açúcar
+D) Álcool
+E) Gás
+? Questão 7 — 10 + 5?
+A) 12
+B) 13
+C) 14
+D) 15
+E) 16
+? Questão 8 — cor do céu?
+A) Verde
+B) Azul
+C) Vermelho
+D) Amarelo
+E) Roxo
+? Questão 9 — quantos dias tem a semana?
+A) 5
+B) 6
+C) 7
+D) 8
+E) 9
+? Questão 10 — idioma do Brasil?
+A) Inglês
+B) Espanhol
+C) Português
+D) Francês
+E) Italiano`;
+
+const answerKey = ["A", "B", "C", "D", "A", "B", "D", "B", "C", "C"];
+
+await sleep(1500);
+
+const browser = await chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+const page = await browser.newPage();
+page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+
+const failures = [];
+try {
+  await page.goto(`http://localhost:${PORT}/`, { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForFunction(() => window.__cvReady === true, null, { timeout: 180000 });
+
+  const generated = await page.evaluate(
+    async ({ questions, answerKey }) => window.__generateExam({
+      title: "Prova do teste",
+      questions,
+      answerKey: answerKey.join(","),
+      students: "Aluno de Teste",
+    }),
+    { questions, answerKey },
+  );
+
+  const dir = mkdtempSync(join(tmpdir(), "omr-exam-"));
+  const pdfPath = join(dir, "exam.pdf");
+  writeFileSync(pdfPath, Buffer.from(generated.pdfBase64, "base64"));
+  const info = execFileSync("pdfinfo", [pdfPath]).toString();
+  const pages = Number(/Pages:\s+(\d+)/.exec(info)?.[1] ?? 0);
+  console.log(`PDF: ${pages} página(s), ${generated.questionCount} questões, template com ${Object.keys(generated.template.fieldBlocks).length} blocos`);
+
+  // Answer sheet is the last page.
+  execFileSync("pdftoppm", ["-png", "-r", "200", "-f", String(pages), "-l", String(pages), pdfPath, join(dir, "sheet")]);
+  // Question page for visual inspection.
+  execFileSync("pdftoppm", ["-png", "-r", "110", "-f", "1", "-l", "1", pdfPath, join(dir, "questions")]);
+
+  const sheetPng = readdirSync(dir).find((f) => f.startsWith("sheet") && f.endsWith(".png"));
+  if (!sheetPng) throw new Error("pdftoppm produced no sheet image");
+  const sheetPath = join(dir, sheetPng);
+  console.log("cartão rasterizado:", sheetPath);
+
+  // Simulate a student filling the bubbles, using the same geometry constants.
+  const filledPath = join(dir, "filled.png");
+  {
+    const image = await Jimp.read(sheetPath);
+    const { data, width, height } = image.bitmap;
+    const scale = width / 595; // PAGE.width
+    const PAGE_INSET = 42;
+    const fillDisk = (cx, cy, r) => {
+      for (let dx = -r; dx <= r; dx++) {
+        for (let dy = -r; dy <= r; dy++) {
+          if (dx * dx + dy * dy > r * r) continue;
+          const px = Math.round(cx + dx);
+          const py = Math.round(cy + dy);
+          if (px < 0 || py < 0 || px >= width || py >= height) continue;
+          const idx = (py * width + px) * 4;
+          data[idx] = 0; data[idx + 1] = 0; data[idx + 2] = 0; data[idx + 3] = 255;
+        }
+      }
+    };
+
+    const BUBBLE = 10, GAP = 3.5;
+    answerKey.forEach((letter, i) => {
+      const optionIndex = "ABCDE".indexOf(letter);
+      const position = generated.layout.positions[i];
+      const pageX = PAGE_INSET + position.x + optionIndex * (BUBBLE + GAP) + BUBBLE / 2;
+      const pageY = PAGE_INSET + position.y + BUBBLE / 2;
+      fillDisk(pageX * scale, pageY * scale, (BUBBLE / 2 - 0.8) * scale);
+    });
+
+    await image.write(filledPath);
+  }
+  console.log("cartão preenchido:", filledPath);
+
+  await page.evaluate(() => { window.__result = undefined; });
+  await page.setInputFiles("#f-image", filledPath);
+  await sleep(500);
+  await page.locator("#run").click();
+  await page.waitForFunction(() => window.__result !== undefined, null, { timeout: 120000 });
+  await sleep(300);
+
+  const read = await page.evaluate(() => ({
+    result: window.__result,
+    score: window.__score,
+    status: document.querySelector("#status")?.textContent,
+  }));
+  console.log("leitura:", read.status);
+  console.log(JSON.stringify(read.result));
+
+  answerKey.forEach((letter, i) => {
+    const got = read.result?.[`q${i + 1}`];
+    if (got !== letter) failures.push(`q${i + 1}: esperado '${letter}', lido '${got}'`);
+  });
+  if (read.score !== 10) failures.push(`nota: esperado 10, obtido ${read.score}`);
+
+  // 120 questions must use the 3-column layout and still produce a valid template.
+  const big = await page.evaluate(async () => {
+    const questions = Array.from(
+      { length: 120 },
+      (_, i) => `? Questão ${i + 1}\nA) a\nB) b\nC) c\nD) d\nE) e`,
+    ).join("\n");
+    const result = await window.__generateExam({
+      title: "Prova grande",
+      questions,
+      students: "Ana\nBruno",
+    });
+    return {
+      blocks: Object.keys(result.template.fieldBlocks).length,
+      sheets: result.sheets,
+      columns: result.layout.columns,
+    };
+  });
+  console.log("120 questões:", JSON.stringify(big));
+  if (big.columns !== 3) failures.push(`120 questões deveriam usar 3 colunas, usou ${big.columns}`);
+  if (big.blocks !== 3) failures.push(`120 questões deveriam gerar 3 blocos, gerou ${big.blocks}`);
+  if (big.sheets !== 2) failures.push(`2 alunos deveriam gerar 2 cartões, gerou ${big.sheets}`);
+} catch (error) {
+  failures.push(`fatal: ${error.message}`);
+} finally {
+  if (failures.length) {
+    console.error("\nFAILED:");
+    failures.forEach((f) => console.error(" -", f));
+    process.exitCode = 1;
+  } else {
+    console.log("\nExam generator + reader: all assertions passed.");
+  }
+  await browser.close().catch(() => {});
+  cleanup();
+}
