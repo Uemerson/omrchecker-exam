@@ -89,7 +89,7 @@ O leitor monta o template a partir do gabarito e amostra as bolhas do cartão.
 npm run fixtures
 ```
 
-Lê `teste/exemplo.txt` + `teste/gabarito.txt` e gera, já validando pelo motor:
+Lê `teste/exemplo/exemplo.txt` + `teste/exemplo/gabarito.txt` e gera, já validando pelo motor:
 
 | Arquivo | Resultado esperado |
 |---|---|
@@ -99,13 +99,13 @@ Lê `teste/exemplo.txt` + `teste/gabarito.txt` e gera, já validando pelo motor:
 
 Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
 
-### Cartões de 250 questões (`teste/grande/`)
+### Cartões de 250 questões (`teste/`)
 
 ```bash
 npm run fixtures:set
 ```
 
-A partir de `teste/grande/gabarito.txt` (250 questões, com respostas simples e múltiplas) gera:
+A partir de `teste/gabarito.txt` (250 questões, com respostas simples e múltiplas) gera:
 
 | Arquivo | Preenchimento | Nota |
 |---|---|---|

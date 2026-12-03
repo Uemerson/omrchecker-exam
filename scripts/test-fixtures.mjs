@@ -14,7 +14,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const PORT = 4188;
-const KEY = readFileSync("teste/gabarito.txt", "utf8").trim();
+const KEY = readFileSync("teste/exemplo/gabarito.txt", "utf8").trim();
 
 const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
   stdio: "ignore",
@@ -61,11 +61,11 @@ try {
   await page.fill("#key-input", KEY);
   console.log("gabarito informado:", KEY);
 
-  const complete = await processImage("teste/cartao-completo.png");
+  const complete = await processImage("teste/exemplo/cartao-completo.png");
   console.log("cartao-completo  →", complete.status, "| nota:", complete.score);
   if (complete.score !== 10) failures.push(`cartao-completo: esperado 10, obtido ${complete.score}`);
 
-  const one = await processImage("teste/cartao-uma-correta.png");
+  const one = await processImage("teste/exemplo/cartao-uma-correta.png");
   console.log("cartao-uma-correta →", one.status, "| nota:", one.score);
   if (one.score !== 1) failures.push(`cartao-uma-correta: esperado 1, obtido ${one.score}`);
   if (one.result?.q2 !== "") failures.push(`q2 deveria estar vazia, veio '${one.result?.q2}'`);
@@ -78,7 +78,7 @@ try {
     failures.push(`gabarito não restaurado após reload ('${restoredKey}')`);
   }
   await page.locator('[data-tab="correct"]').click();
-  const afterReload = await processImage("teste/cartao-completo.png");
+  const afterReload = await processImage("teste/exemplo/cartao-completo.png");
   console.log("após reload →", afterReload.status, "| nota:", afterReload.score);
   if (afterReload.score !== 10) failures.push(`após reload: esperado 10, obtido ${afterReload.score}`);
 

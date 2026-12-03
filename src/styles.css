@@ -290,3 +290,9 @@ label.field select {
   font: inherit;
   font-size: 12.5px;
 }
+
+#key-input {
+  min-height: 160px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.5;
+}

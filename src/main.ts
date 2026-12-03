@@ -234,7 +234,7 @@ async function buildExamFromForm(
 
 function prefillCorrection(keyText: string) {
   if (!keyText) return;
-  ($("#key-input") as HTMLInputElement).value = keyText;
+  ($("#key-input") as HTMLTextAreaElement).value = keyText;
   saveAnswerKey(keyText);
   refreshRunState();
 }
@@ -282,7 +282,7 @@ async function onGenerateExam() {
 
 function refreshRunState() {
   const runButton = document.querySelector("#run") as HTMLButtonElement | null;
-  const key = (document.querySelector("#key-input") as HTMLInputElement | null)?.value ?? "";
+  const key = (document.querySelector("#key-input") as HTMLTextAreaElement | null)?.value ?? "";
   if (runButton) runButton.disabled = !state.cv || !key.trim();
 }
 
@@ -297,7 +297,7 @@ async function processorEngine(): Promise<OmrEngine> {
   // Test hook path: a sample engine was injected via __runSample.
   if (state.override && state.engine) return state.engine;
 
-  const keyText = ($("#key-input") as HTMLInputElement).value.trim();
+  const keyText = ($("#key-input") as HTMLTextAreaElement).value.trim();
   if (!keyText) {
     throw new Error("Informe o gabarito para ler o cartão.");
   }
@@ -494,7 +494,9 @@ function buildUi() {
           <div>
             <section class="panel">
               <h2>Cartão-resposta</h2>
-              <label class="field">Gabarito <input id="key-input" placeholder="A,B,C,D,E,A,B,C,D,E..."></label>
+              <label class="field">Gabarito
+                <textarea id="key-input" rows="6" spellcheck="false" placeholder="A,B,C,D,E,ACE,..."></textarea>
+              </label>
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="file">foto do cartão <input type="file" id="f-image" accept="image/*"></label>
               <label class="file">câmera <input type="file" id="f-camera" accept="image/*" capture="environment"></label>
@@ -541,7 +543,7 @@ function buildUi() {
     examStatus("Gabarito copiado.", "ok");
   };
 
-  const keyInput = $("#key-input") as HTMLInputElement;
+  const keyInput = $("#key-input") as HTMLTextAreaElement;
   keyInput.oninput = () => {
     state.override = false;
     refreshRunState();
@@ -629,7 +631,7 @@ async function main() {
     }
 
     const key = loadAnswerKey();
-    if (key) ($("#key-input") as HTMLInputElement).value = key;
+    if (key) ($("#key-input") as HTMLTextAreaElement).value = key;
     refreshRunState();
   } catch (error) {
     status(`Falha ao carregar OpenCV.js: ${(error as Error).message}`, "err");

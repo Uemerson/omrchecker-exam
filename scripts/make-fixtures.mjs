@@ -20,7 +20,7 @@ import { chromium } from "playwright";
 import { Jimp } from "jimp";
 
 const PORT = 4187;
-const OUT_DIR = join(process.cwd(), "teste");
+const OUT_DIR = join(process.cwd(), "teste", "exemplo");
 const PAGE_WIDTH = 595;
 const PAGE_INSET = 42;
 const BUBBLE = 10;

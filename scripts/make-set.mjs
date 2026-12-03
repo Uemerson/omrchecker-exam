@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 import { Jimp } from "jimp";
 
-const OUT_DIR = join(process.cwd(), "teste", "grande");
+const OUT_DIR = join(process.cwd(), "teste");
 const PORT = 4194;
 const PAGE_WIDTH = 595;
 const PAGE_INSET = 42;
