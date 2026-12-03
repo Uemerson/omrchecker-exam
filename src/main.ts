@@ -280,8 +280,14 @@ async function onGenerateExam() {
     return;
   }
   const button = $("#exam-generate") as HTMLButtonElement;
+  const box = $("#gabarito-box") as HTMLElement;
+  const out = $("#gabarito-out") as HTMLTextAreaElement;
+
   button.disabled = true;
+  box.classList.add("hidden");
+  out.value = "";
   examStatus("Gerando PDF...");
+
   try {
     const values = readForm();
     const { result, keyText, missing } = await buildExamFromForm(values);
@@ -289,22 +295,21 @@ async function onGenerateExam() {
     saveStoredExam(values);
     state.override = false;
 
-    const box = $("#gabarito-box") as HTMLElement;
-    const out = $("#gabarito-out") as HTMLTextAreaElement;
-    out.value = keyText || "";
-    box.classList.remove("hidden");
     if (missing.length > 0) {
       examStatus(
-        `Gabarito incompleto: falta "! CORRETAS" nas questões ${missing.join(", ")}.`,
+        `PDF gerado, mas o gabarito está incompleto: falta "! CORRETAS" nas questões ${missing.join(", ")}.`,
         "warn",
       );
-    } else {
-      prefillCorrection(keyText);
-      examStatus(
-        `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Gabarito gerado abaixo.`,
-        "ok",
-      );
+      return;
     }
+
+    out.value = keyText;
+    box.classList.remove("hidden");
+    prefillCorrection(keyText);
+    examStatus(
+      `PDF gerado: ${result.questionCount} questões, ${result.sheets} cartão(ões). Gabarito gerado abaixo.`,
+      "ok",
+    );
   } catch (error) {
     examStatus((error as Error).message, "err");
     console.error(error);
