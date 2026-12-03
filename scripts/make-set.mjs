@@ -1,5 +1,5 @@
 /**
- * Builds filled answer sheets for the big answer key in teste/grande.
+ * Builds filled answer sheets for the answer key in tests/gabarito.txt.
  *   cartao-100.png      -> todas as respostas corretas
  *   cartao-parcial.png  -> metade das questões respondida de forma aleatória
  *   cartao-10.png       -> 10% de acertos
@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 import { Jimp } from "jimp";
 
-const OUT_DIR = join(process.cwd(), "teste");
+const OUT_DIR = join(process.cwd(), "tests");
 const PORT = 4194;
 const PAGE_WIDTH = 595;
 const PAGE_INSET = 42;

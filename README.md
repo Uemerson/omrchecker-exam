@@ -87,29 +87,14 @@ por questão. A nota aparece como `Nota: 85 / 100`.
 
 O leitor monta o template a partir do gabarito e amostra as bolhas do cartão.
 
-## Fixtures prontas (`teste/`)
+## Cartões de teste (`tests/`)
 
 ```bash
-npm run fixtures
+npm run fixtures:set   # regenera os cartões a partir de tests/gabarito.txt
+npm run test:sheets    # lê os cartões pelo motor e confere as notas
 ```
 
-Lê `teste/exemplo/exemplo.txt` + `teste/exemplo/gabarito.txt` e gera, já validando pelo motor:
-
-| Arquivo | Resultado esperado |
-|---|---|
-| `teste/prova.pdf` | prova de 10 questões + cartão-resposta em branco |
-| `teste/cartao-completo.png` | todas as respostas corretas → **nota 10** |
-| `teste/cartao-uma-correta.png` | só a questão 1 respondida → **nota 1** |
-
-Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
-
-### Cartões de 250 questões (`teste/`)
-
-```bash
-npm run fixtures:set
-```
-
-A partir de `teste/gabarito.txt` (250 questões, com respostas simples e múltiplas) gera:
+`tests/gabarito.txt` tem 250 questões (respostas simples e múltiplas). A partir dele são gerados:
 
 | Arquivo | Preenchimento | Nota |
 |---|---|---|
@@ -117,6 +102,10 @@ A partir de `teste/gabarito.txt` (250 questões, com respostas simples e múltip
 | `cartao-parcial.png` | ~50% respondido aleatoriamente | aleatória (ex.: 7) |
 | `cartao-10.png` | 10% de acertos | 25 |
 | `cartao-30.png` | 30% de acertos | 75 |
+| `prova.pdf` | prova + cartão-resposta em branco | — |
+
+Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
+O cartão usa 5 colunas — o máximo que cabe legível em A4 (250 questões).
 
 ## Uso como biblioteca
 
