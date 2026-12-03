@@ -371,7 +371,9 @@ function renderResult(result: ProcessResult) {
   tableWrap.innerHTML = "";
   if (result.explanation && result.explanation.length > 0) {
     const table = document.createElement("table");
-    const header = ["Q", "Marcado", "Gabarito", "Veredito", "Delta", "Score", "Seção"];
+    const hasSection = result.explanation.some((row) => row.length > 6);
+    const header = ["Q", "Marcado", "Gabarito", "Veredito", "Delta", "Score"];
+    if (hasSection) header.push("Seção");
     const thead = document.createElement("thead");
     const tr = document.createElement("tr");
     header.forEach((h) => {

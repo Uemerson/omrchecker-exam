@@ -127,6 +127,7 @@ export class AnswerMatcher {
   }
 
   toString(): string {
+    if (typeof this.answerItem === "string") return this.answerItem;
     return JSON.stringify(this.answerItem);
   }
 }
@@ -267,14 +268,20 @@ export class EvaluationConfig {
     currentScore: number,
   ): void {
     if (!this.should_explain_scoring) return;
+    const verdictLabels: Record<string, string> = {
+      correct: "Correta",
+      incorrect: "Errada",
+      unmarked: "Em branco",
+    };
+    const verdictLabel = verdict.startsWith("correct-")
+      ? `Correta (${verdict.slice("correct-".length)})`
+      : verdictLabels[verdict] ?? verdict;
+
     const row: ExplanationRow = {
       question,
       marked: markedAnswer,
       answers: matcher.toString(),
-      verdict: verdict
-        .split("-")
-        .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-        .join("-"),
+      verdict: verdictLabel,
       delta,
       score: Math.round((currentScore + delta) * 100) / 100,
     };
