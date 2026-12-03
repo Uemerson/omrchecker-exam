@@ -1,7 +1,7 @@
 import "./styles.css";
 import { loadOpenCV } from "./opencv";
 import { OmrEngine } from "./engine";
-import { sourceToGrayMat, matToCanvas, matToDataUrl } from "./adapters/browser-image";
+import { sourceToGrayMat, matToDataUrl } from "./adapters/browser-image";
 import {
   buildAnswerKeyText,
   buildEvaluation,
@@ -140,6 +140,21 @@ interface State {
   lastMaxScore?: number;
   currentSheet?: { index: number; score: number; max: number };
   sheetScores?: Map<number, { score: number; max: number }>;
+  history?: DisplayEntry[];
+  historyIndex?: number;
+}
+
+interface DisplayEntry {
+  sheet: number;
+  start: number;
+  png: string | null;
+  score?: number;
+  max?: number;
+  concatenated: Record<string, string>;
+  response: Record<string, string>;
+  multiMarked: boolean;
+  error?: string;
+  explanation?: string[][];
 }
 
 const state: State = {};
@@ -347,7 +362,7 @@ function refreshRunState() {
  * The reader builds its own template from the answer key (or question count),
  * so it never depends on the generator having run in this session.
  */
-async function processorEngine(): Promise<OmrEngine> {
+async function processorEngine(sheetNumber = 1): Promise<OmrEngine> {
   const cv = state.cv;
   if (!cv) throw new Error("OpenCV ainda não carregado");
 
@@ -367,9 +382,7 @@ async function processorEngine(): Promise<OmrEngine> {
   const maxScore = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : total;
   saveMaxScore(maxInput.value);
 
-  const sheetSelect = $("#sheet-select") as HTMLSelectElement;
-  const sheetNumber = Math.max(1, parseInt(sheetSelect.value || "1", 10));
-  const start = (sheetNumber - 1) * QUESTIONS_PER_SHEET;
+  const start = (Math.max(1, sheetNumber) - 1) * QUESTIONS_PER_SHEET;
   const chunk = Math.min(QUESTIONS_PER_SHEET, total - start);
   const sheetKey = key.slice(start, start + chunk);
   const sheetMax = (maxScore * chunk) / total;
@@ -390,35 +403,27 @@ async function processorEngine(): Promise<OmrEngine> {
   return state.engine;
 }
 
-function renderResult(result: ProcessResult) {
-  const cv = state.cv!;
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+function renderEntry(entry: DisplayEntry) {
   const output = $("#output");
   const scoreEl = $("#score");
   const tableWrap = $("#explanation");
+  const img = $("#result") as HTMLImageElement;
 
-  if (result.error) {
-    status(result.error, "err");
+  if (entry.png) {
+    img.src = entry.png;
+    img.classList.remove("hidden");
   } else {
-    const multi = result.multiMarked ? " · atenção: campo com múltiplas marcações" : "";
-    status(
-      `OK — ${Object.keys(result.concatenated).length} campos lidos${multi}`,
-      result.multiMarked ? "warn" : "ok",
-    );
+    img.removeAttribute("src");
+    img.classList.add("hidden");
   }
 
-  const canvas = $("#result") as HTMLCanvasElement;
-  if (result.finalMarked && !result.finalMarked.empty()) {
-    matToCanvas(cv, result.finalMarked, canvas);
-    canvas.classList.remove("hidden");
-  }
-
-  const round2 = (value: number) => Math.round(value * 100) / 100;
-  const max = state.lastMaxScore;
   scoreEl.textContent =
-    result.score !== undefined
-      ? `Nota: ${round2(result.score)}${max ? ` / ${round2(max)}` : ""}`
+    entry.score !== undefined
+      ? `Nota: ${round2(entry.score)}${entry.max ? ` / ${round2(entry.max)}` : ""}`
       : "";
-  scoreEl.classList.toggle("hidden", result.score === undefined);
+  scoreEl.classList.toggle("hidden", entry.score === undefined);
 
   const totalEl = $("#total-score");
   if (state.sheetScores && state.sheetScores.size > 1) {
@@ -434,22 +439,31 @@ function renderResult(result: ProcessResult) {
     totalEl.classList.add("hidden");
   }
 
+  const globalKey = (key: string) => {
+    const match = /^q(\d+)$/.exec(key);
+    return match ? `q${entry.start + parseInt(match[1], 10)}` : key;
+  };
+  const remapped: Record<string, string> = {};
+  for (const [key, value] of Object.entries(entry.concatenated)) {
+    remapped[globalKey(key)] = value;
+  }
+
   output.textContent = JSON.stringify(
     {
-      concatenated: result.concatenated,
-      response: result.response,
-      multiMarked: result.multiMarked,
-      score: result.score,
-      error: result.error,
+      concatenated: remapped,
+      response: entry.response,
+      multiMarked: entry.multiMarked,
+      score: entry.score,
+      error: entry.error,
     },
     null,
     2,
   );
 
   tableWrap.innerHTML = "";
-  if (result.explanation && result.explanation.length > 0) {
+  if (entry.explanation && entry.explanation.length > 0) {
     const table = document.createElement("table");
-    const hasSection = result.explanation.some((row) => row.length > 6);
+    const hasSection = entry.explanation.some((row) => row.length > 6);
     const header = ["Q", "Marcado", "Gabarito", "Veredito", "Delta", "Score"];
     if (hasSection) header.push("Seção");
     const thead = document.createElement("thead");
@@ -462,11 +476,11 @@ function renderResult(result: ProcessResult) {
     thead.appendChild(tr);
     table.appendChild(thead);
     const tbody = document.createElement("tbody");
-    for (const row of result.explanation) {
+    for (const row of entry.explanation) {
       const trb = document.createElement("tr");
-      row.forEach((cell) => {
+      row.forEach((cell, column) => {
         const td = document.createElement("td");
-        td.textContent = cell;
+        td.textContent = column === 0 ? globalKey(cell) : cell;
         trb.appendChild(td);
       });
       tbody.appendChild(trb);
@@ -474,14 +488,40 @@ function renderResult(result: ProcessResult) {
     table.appendChild(tbody);
     tableWrap.appendChild(table);
   }
+
+  const history = state.history ?? [];
+  const nav = $("#result-nav");
+  if (history.length > 1) {
+    const index = state.historyIndex ?? 0;
+    $("#result-position").textContent = `${index + 1} / ${history.length} · folha ${entry.sheet}`;
+    ($("#result-prev") as HTMLButtonElement).disabled = index <= 0;
+    ($("#result-next") as HTMLButtonElement).disabled = index >= history.length - 1;
+    nav.classList.remove("hidden");
+  } else {
+    nav.classList.add("hidden");
+  }
 }
 
-async function processOne(file: File): Promise<void> {
+function showHistory(index: number) {
+  const history = state.history ?? [];
+  if (index < 0 || index >= history.length) return;
+  state.historyIndex = index;
+  renderEntry(history[index]);
+}
+
+function pushHistory(entry: DisplayEntry) {
+  if (!state.history) state.history = [];
+  state.history.push(entry);
+  state.historyIndex = state.history.length - 1;
+  renderEntry(entry);
+}
+
+async function processOne(file: File, sheetNumber: number): Promise<void> {
   const cv = state.cv!;
   const mat = await sourceToGrayMat(cv, file, 2400);
   const started = performance.now();
   try {
-    const engine = await processorEngine();
+    const engine = await processorEngine(sheetNumber);
     const result = engine.processMat(mat, file.name);
     if (state.currentSheet && result.score !== undefined) {
       state.currentSheet.score = result.score;
@@ -491,23 +531,57 @@ async function processOne(file: File): Promise<void> {
         max: state.currentSheet.max,
       });
     }
-    renderResult(result);
-    (window as any).__result = result.concatenated;
-    (window as any).__score = result.score;
-    (window as any).__debug = (engine as any).imageInstanceOps.lastDebug;
-    (window as any).__png =
+    const png =
       result.finalMarked && !result.finalMarked.empty()
         ? matToDataUrl((engine as any).cv, result.finalMarked)
         : null;
     result.finalMarked?.delete();
+
+    (window as any).__result = result.concatenated;
+    (window as any).__score = result.score;
+    (window as any).__debug = (engine as any).imageInstanceOps.lastDebug;
+    (window as any).__png = png;
+
+    pushHistory({
+      sheet: state.currentSheet?.index ?? 1,
+      start: ((state.currentSheet?.index ?? 1) - 1) * QUESTIONS_PER_SHEET,
+      png,
+      score: result.score,
+      max: state.lastMaxScore,
+      concatenated: result.concatenated,
+      response: result.response,
+      multiMarked: result.multiMarked,
+      error: result.error,
+      explanation: result.explanation,
+    });
+
+    if (result.error) {
+      status(result.error, "err");
+    } else {
+      const multi = result.multiMarked ? " · atenção: campo com múltiplas marcações" : "";
+      status(
+        `OK — ${Object.keys(result.concatenated).length} campos lidos${multi}`,
+        result.multiMarked ? "warn" : "ok",
+      );
+    }
     console.log("RESULT", JSON.stringify(result.concatenated));
-    status(
-      `${result.error ? "Falhou" : "Processado"} em ${Math.round(performance.now() - started)} ms`,
-      result.error ? "err" : "ok",
-    );
+    if (!result.error) {
+      status(
+        `Processado em ${Math.round(performance.now() - started)} ms`,
+        "ok",
+      );
+    }
   } finally {
     mat.delete();
   }
+}
+
+function nextUnprocessedSheet(pages: number): number {
+  const done = new Set(state.sheetScores?.keys() ?? []);
+  for (let sheet = 1; sheet <= pages; sheet += 1) {
+    if (!done.has(sheet)) return sheet;
+  }
+  return pages;
 }
 
 async function processPending() {
@@ -520,27 +594,31 @@ async function processPending() {
   state.busy = true;
   runBtn.disabled = true;
 
-  const sheetSelect = $("#sheet-select") as HTMLSelectElement;
-  const sheetCount = sheetSelect.options.length || 1;
-  const multiSheet = sheetCount > 1;
-
   try {
-    const limit = multiSheet ? Math.min(files.length, sheetCount) : files.length;
-    const assignSheets = multiSheet && files.length > 1;
-    if (assignSheets) state.sheetScores = new Map();
+    let total = 0;
+    try {
+      total = parseAnswerKey(($("#key-input") as HTMLTextAreaElement).value).length;
+    } catch {
+      /* invalid key is reported by the engine */
+    }
+    const pages = Math.max(1, Math.ceil(total / QUESTIONS_PER_SHEET));
+    const batch = files.length > 1 && pages > 1;
+
+    if (batch) {
+      state.sheetScores = new Map();
+      state.history = [];
+      state.historyIndex = undefined;
+    }
+
+    const limit = batch ? Math.min(files.length, pages) : files.length;
     for (let i = 0; i < limit; i += 1) {
-      if (assignSheets) sheetSelect.value = String(i + 1);
+      const sheetNumber = batch ? i + 1 : pages > 1 ? nextUnprocessedSheet(pages) : 1;
       if (limit > 1) status(`Processando ${i + 1} de ${limit}...`);
-      await processOne(files[i]);
+      await processOne(files[i], sheetNumber);
     }
 
     if (limit > 1) {
-      status(
-        multiSheet
-          ? `Lote concluído: ${limit} folha(s). Veja o total abaixo.`
-          : `Lote concluído: ${limit} cartão(ões).`,
-        "ok",
-      );
+      status(`Lote concluído: ${limit} folha(s). Veja o total abaixo.`, "ok");
     }
   } catch (error) {
     status((error as Error).message, "err");
@@ -628,9 +706,6 @@ function buildUi() {
               </label>
               <p class="hint">O gabarito define quantas questões e quais são as respostas corretas.</p>
               <label class="field">Nota máxima <input id="max-score" type="number" min="0" step="0.1" placeholder="10"></label>
-              <label class="field hidden" id="sheet-field">Folha do cartão
-                <select id="sheet-select"></select>
-              </label>
               <p class="hint">Em branco = 1 ponto por questão (nota máxima = nº de questões).</p>
               <div class="row actions">
                 <button id="file-open" class="ghost">Arquivo</button>
@@ -647,10 +722,15 @@ function buildUi() {
           <div>
             <section class="panel">
               <h2>Resultado</h2>
+              <div class="result-nav hidden" id="result-nav">
+                <button id="result-prev" class="ghost" title="Anterior">‹</button>
+                <span id="result-position"></span>
+                <button id="result-next" class="ghost" title="Próximo">›</button>
+              </div>
               <div class="score hidden" id="score"></div>
               <div class="score-total hidden" id="total-score"></div>
               <div id="explanation"></div>
-              <canvas id="result" class="hidden"></canvas>
+              <img id="result" class="hidden" alt="Cartão processado" />
               <pre id="output">—</pre>
             </section>
           </div>
@@ -696,32 +776,6 @@ function buildUi() {
   };
 
   const keyInput = $("#key-input") as HTMLTextAreaElement;
-  const refreshSheetOptions = () => {
-    const select = $("#sheet-select") as HTMLSelectElement;
-    const field = $("#sheet-field") as HTMLElement;
-    let count = 0;
-    try {
-      count = parseAnswerKey(keyInput.value).length;
-    } catch {
-      /* invalid key */
-    }
-    const pages = Math.ceil(count / QUESTIONS_PER_SHEET);
-    const previous = parseInt(select.value || "1", 10);
-    select.innerHTML = "";
-    for (let i = 1; i <= Math.max(1, pages); i++) {
-      const from = (i - 1) * QUESTIONS_PER_SHEET + 1;
-      const to = Math.min(count, i * QUESTIONS_PER_SHEET);
-      const option = document.createElement("option");
-      option.value = String(i);
-      option.textContent = `Folha ${i} de ${Math.max(1, pages)} (questões ${from}–${to})`;
-      select.appendChild(option);
-    }
-    select.value = String(previous <= pages ? previous : 1);
-    field.classList.toggle("hidden", pages <= 1);
-    state.sheetScores = new Map();
-    ($("#total-score") as HTMLElement).classList.add("hidden");
-  };
-
   keyInput.oninput = () => {
     state.override = false;
     try {
@@ -730,7 +784,6 @@ function buildUi() {
     } catch {
       /* keep previous placeholder */
     }
-    refreshSheetOptions();
     refreshRunState();
   };
 
@@ -809,6 +862,10 @@ function buildUi() {
   };
 
   ($("#run") as HTMLButtonElement).onclick = () => void processPending();
+  ($("#result-prev") as HTMLButtonElement).onclick = () =>
+    showHistory((state.historyIndex ?? 0) - 1);
+  ($("#result-next") as HTMLButtonElement).onclick = () =>
+    showHistory((state.historyIndex ?? 0) + 1);
 
   // Test hook: runs one of the original OMRChecker samples through the engine.
   (window as any).__runSample = async (id: string) => {

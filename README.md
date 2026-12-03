@@ -23,11 +23,11 @@ corretas. O cartão tem layout fixo (5 bolhas A–E por questão), então o app 
 sozinho — não é preciso que a prova tenha sido gerada na mesma sessão nem carregar arquivos.
 
 **Provas grandes:** cada folha de cartão comporta **250 questões**. Acima disso o PDF traz
-várias folhas (ex.: 260 → folha 1 com 250 e folha 2 com 10; 2.094 → 9 folhas). No corretor
-aparece um seletor **Folha** (1 de N, com o intervalo de questões).
+várias folhas (ex.: 260 → folha 1 com 250 e folha 2 com 10; 2.094 → 9 folhas).
 
-Dá para processar **uma folha por vez** (escolhendo no seletor) ou **selecionar vários arquivos
-de uma vez**: eles são atribuídos em ordem (folha 1, 2, …) e o total é somado automaticamente.
+No corretor, **selecione vários arquivos de uma vez**: eles são atribuídos em ordem (folha 1, 2, …)
+e o total é somado automaticamente. Se enviar um arquivo por vez, ele vai para a próxima folha
+ainda não processada. Use as setas **‹ ›** no resultado para revisar cada folha processada.
 
 > `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
 

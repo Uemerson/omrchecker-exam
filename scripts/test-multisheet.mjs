@@ -68,12 +68,11 @@ async function fillSheet(layout, basePath, outPath, marked) {
   await image.write(outPath);
 }
 
-async function readSheet(path, sheetNumber) {
+async function readSheet(path) {
   await page.evaluate(() => {
     window.__result = undefined;
     window.__score = undefined;
   });
-  await page.selectOption("#sheet-select", String(sheetNumber));
   await page.setInputFiles("#f-image", path);
   await sleep(400);
   await page.locator("#run").click();
@@ -132,15 +131,12 @@ try {
 
   await page.fill("#key-input", KEY.join(","));
   await sleep(300);
-  const options = await page.$$eval("#sheet-select option", (els) => els.map((e) => e.textContent));
-  console.log("opções de folha:", options);
-  if (options.length !== 2) failures.push(`esperado 2 opções de folha, veio ${options.length}`);
 
-  const first = await readSheet(sheet1Filled, 1);
+  const first = await readSheet(sheet1Filled);
   console.log(`folha 1 → ${first.status} | nota ${first.score}`);
   if (first.score !== 250) failures.push(`folha 1: esperado 250, veio ${first.score}`);
 
-  const second = await readSheet(sheet2Filled, 2);
+  const second = await readSheet(sheet2Filled);
   console.log(`folha 2 → ${second.status} | nota ${second.score}`);
   if (second.score !== 10) failures.push(`folha 2: esperado 10, veio ${second.score}`);
   if (second.result?.q1 !== "B") failures.push(`folha 2 q1: esperado B, veio '${second.result?.q1}'`);
@@ -164,6 +160,17 @@ try {
   const batch = await page.textContent("#total-score");
   console.log("lote com 2 arquivos →", batch);
   if (!batch?.includes("260")) failures.push(`lote deveria somar 260, veio '${batch}'`);
+
+  // Navigation between processed sheets.
+  const position2 = await page.textContent("#result-position");
+  await page.locator("#result-prev").click();
+  await sleep(100);
+  const position1 = await page.textContent("#result-position");
+  const score1 = await page.textContent("#score");
+  console.log(`navegação: ${position2} → ${position1} (${score1})`);
+  if (!position2?.includes("2 / 2")) failures.push(`posição inicial deveria ser 2 / 2, veio '${position2}'`);
+  if (!position1?.includes("1 / 2")) failures.push(`após ‹ deveria ser 1 / 2, veio '${position1}'`);
+  if (!score1?.includes("250")) failures.push(`folha 1 deveria mostrar 250, veio '${score1}'`);
 } catch (error) {
   failures.push(`fatal: ${error.message}`);
 } finally {
