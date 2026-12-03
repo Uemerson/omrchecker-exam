@@ -1,0 +1,113 @@
+# omrchecker-js
+
+Port fiel do [OMRChecker](https://github.com/Udayraj123/OMRChecker) para **TypeScript + OpenCV.js**, rodando 100% no navegador (sem servidor, sem Python).
+
+Pipeline: marcadores de canto → retificação de perspectiva → amostragem de bolhas → threshold global/local → resposta → correção contra gabarito.
+
+## Rodando
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # bundle de produção em dist/
+npm run test:browser
+```
+
+O demo abre com três cartões reais do repositório original (template, `evaluation.json`, marcador e imagem). Também aceita upload de `template.json`, `config.json`, `evaluation.json`, a imagem do marcador e a foto da folha (inclusive pela câmera do celular).
+
+> `public/vendor/opencv.js` não fica no git: `npm install`/`predev`/`prebuild` copiam o build de `node_modules`.
+
+## Status de paridade (medido, não prometido)
+
+`npm run test:browser` roda o app buildado em Chromium headless e compara com o esperado:
+
+| Sample | O que exercita | Resultado |
+|---|---|---|
+| **Sample 4** | `GaussianBlur`, sem marcador, MCQ + múltipla correta, `evaluation.json` | **11/11 respostas exatas, nota 33/33** |
+| **Sample 5** | `CropOnMarkers`, custom labels (Roll/2 dígitos), seções de pontuação | Lê exatamente as marcações visíveis na folha, inclusive `q18 = "AD"` (multi-marcado) — nota -4 porque a folha é de um aluno com respostas erradas |
+| Sample 1 | Foto de celular + `CropPage` | **Falha parcial**: a detecção de página pega o quadro interno, não a folha. Ver limitações |
+
+Tempo de leitura no navegador: ~200–320 ms por folha (depois do OpenCV carregado).
+
+## Uso como biblioteca
+
+```ts
+import { loadOpenCV, OmrEngine } from "omrchecker-js";
+
+const cv = await loadOpenCV();                      // carrega vendor/opencv.js
+const engine = await OmrEngine.create({
+  cv,
+  template,                                         // template.json
+  config,                                           // opcional (defaults aplicados)
+  evaluation,                                       // opcional
+  relativeDir: "/samples/sample5",
+  resolveAsset: (p) => loadGray(`${base}/${p}`),    // marcador → cv.Mat
+});
+
+const result = await engine.processImage(file, file.name);
+// result.concatenated → { q1: "C", Roll: "123456789", ... }
+// result.score        → nota (quando há evaluation.json)
+// result.explanation  → linhas da tabela de correção
+// result.finalMarked  → cv.Mat anotado (chame .delete())
+```
+
+## Armadilhas do OpenCV.js que este port resolve
+
+1. **UMD + ESM**: o bundle faz `root.cv = factory(this)`. Importado como módulo, `this` é `undefined` e a inicialização quebra. Solução: carregar como `<script>` clássico (`src/opencv.ts`).
+2. **Thenable infinito**: o módulo tem `then(cb)` do emscripten. `await cv` / `resolve(cv)` dispara adoção recursiva e congela o event loop. Solução: remover `then` antes de resolver.
+3. **Memória**: todo `Mat` intermediário é liberado explicitamente; ROI é deletada após `mean()`.
+4. **EXIF**: o `cv2.imread` ignora orientação; por fidelidade usamos `imageOrientation: "none"`. Fotos de celular reais podem precisar de rotação extra.
+
+Divergências de port encontradas e corrigidas durante a validação:
+- `order_points`: o Python usa `np.diff` (= `y - x`); usar `x - y` transpunha a imagem.
+- `CropPage`: o warp deve ser feito na imagem normalizada, não na original (era isso que fazia o `CropOnMarkers` seguinte falhar).
+
+## O que foi portado
+
+| Original (Python) | Port (TS) |
+|---|---|
+| `core.py` — `ImageInstanceOps`, thresholds, alinhamento | `src/core/omr.ts` |
+| `template.py` — `Template`, `FieldBlock`, `Bubble` | `src/core/template.ts` |
+| `evaluation.py` — gabaritos, seções, pontuação ponderada | `src/core/evaluation.ts` |
+| `utils/image.py` | `src/utils/image-utils.ts` |
+| `utils/parsing.py` | `src/utils/parsing.ts` |
+| `processors/*` | `src/core/processors/*` |
+| `defaults/*`, `constants/*` | `src/config/defaults.ts`, `src/constants.ts` |
+
+## Limitações conhecidas
+
+- **CLI/planilhas** não existem: o resultado é objeto JSON; CSV/relatórios ficam na aplicação.
+- **PDF**: não implementado. Renderize com `pdf.js` para canvas e passe por `processImage`.
+- **`FeatureBasedAlignment`**: portado com ORB + BFMatcher, mas depende do build do OpenCV.js expor essas APIs (não validado com o sample 6).
+- **`CropPage`**: funciona nos samples com borda visível, falha em fotos muito próximas (sample 1).
+- **`round()`**: `Math.round` em vez do arredondamento bancário do Python (diferença só em `.5` exatos).
+- **Debug visual**: `matplotlib`/`cv2.imshow`/tabelas `rich` foram removidos; `finalMarked` e `imageInstanceOps.lastDebug` substituem.
+
+## Estrutura
+
+```
+src/
+  index.ts              API pública
+  engine.ts             fachada (equivalente ao entry.py por imagem)
+  opencv.ts             carregamento do OpenCV.js (UMD + thenable)
+  types.ts              tipos de template/config/evaluation
+  config/defaults.ts    CONFIG_DEFAULTS + merge
+  core/
+    template.ts         layout, bolhas, custom labels
+    omr.ts              motor de leitura
+    evaluation.ts       correção/pontuação
+    processors/         CropOnMarkers, CropPage, ORB, builtins
+  utils/
+    image-utils.ts      primitivas OpenCV
+    parsing.ts          ranges, concatenação, CSV de gabarito
+  adapters/
+    browser-image.ts    Blob/URL → Mat cinza
+scripts/
+  copy-opencv.mjs       copia o bundle para public/vendor
+  browser-smoke.mjs     teste end-to-end em Chromium headless
+public/samples/         imagens e templates do repositório original
+```
+
+## Licença
+
+MIT. O código original é © Udayraj Deshmukh e contribuidores — ver `UPSTREAM_LICENSE`.
