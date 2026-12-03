@@ -47,7 +47,7 @@ export function computeSheetLayout(questionCount: number): SheetLayout {
   const capacity = maxRows * columns;
   if (questionCount > capacity) {
     throw new Error(
-      `A prova tem ${questionCount} questões, mas o cartão comporta até ${capacity}. Divida em mais de uma prova.`,
+      `A prova tem ${questionCount} questões, mas o cartão comporta até ${capacity}.`,
     );
   }
   // Spread questions evenly so a short exam does not crowd the first column.
