@@ -65,11 +65,11 @@ main {
 }
 
 .tab-panel {
-  max-width: 1120px;
+  width: 100%;
 }
 
 .tab-panel > .panel {
-  max-width: 780px;
+  width: 100%;
 }
 
 .correct-grid {
