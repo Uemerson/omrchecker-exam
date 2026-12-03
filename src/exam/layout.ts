@@ -39,7 +39,11 @@ export function computeSheetLayout(questionCount: number): SheetLayout {
   const maxRows = Math.floor(
     (SHEET.height - GRID.header - GRID.bottomPadding) / GRID.rowHeight,
   );
-  const columns = questionCount <= maxRows * 2 ? 2 : 3;
+  const columns =
+    questionCount <= maxRows * 2 ? 2
+    : questionCount <= maxRows * 3 ? 3
+    : questionCount <= maxRows * 4 ? 4
+    : 5;
   const capacity = maxRows * columns;
   if (questionCount > capacity) {
     throw new Error(

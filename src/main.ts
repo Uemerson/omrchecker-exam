@@ -204,15 +204,31 @@ async function buildExamFromForm(
     }
   }
 
-  const result = await generateExam({
-    title,
-    instructions: values.instructions.trim() || undefined,
-    questions: parsed.questions,
-    students,
-    blankSheets: values.blankSheets,
-    answerKey,
-    questionColumns: values.questionColumns,
-  });
+  let result: GeneratedExam;
+  try {
+    result = await generateExam({
+      title,
+      instructions: values.instructions.trim() || undefined,
+      questions: parsed.questions,
+      students,
+      blankSheets: values.blankSheets,
+      answerKey,
+      questionColumns: values.questionColumns,
+    });
+  } catch (error) {
+    const message = (error as Error).message;
+    if (message.includes("comporta até")) {
+      const preview = parsed.questions
+        .slice(0, 3)
+        .map((question) => `"${question.text.slice(0, 48)}"`)
+        .join(", ");
+      throw new Error(
+        `${message} Primeiras questões lidas: ${preview}. ` +
+          "Se não era isso, verifique se cada questão começa com '?' e se o texto não tem linhas soltas com '?'.",
+      );
+    }
+    throw error;
+  }
   return { result, keyText, missing };
 }
 
