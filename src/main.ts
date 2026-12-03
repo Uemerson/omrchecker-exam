@@ -475,6 +475,16 @@ E) Saturno`;
     samplesEl.appendChild(btn);
   }
 
+  const refreshCustomEngine = async () => {
+    if (!state.cv || !state.customTemplate) return;
+    try {
+      await buildCustomEngine();
+      status("Template próprio carregado. Envie a imagem da folha.", "ok");
+    } catch (error) {
+      status((error as Error).message, "warn");
+    }
+  };
+
   const readJson = async <T>(input: HTMLInputElement): Promise<T | undefined> => {
     const file = input.files?.[0];
     if (!file) return undefined;
@@ -483,15 +493,19 @@ E) Saturno`;
 
   ($("#f-template") as HTMLInputElement).onchange = async (e) => {
     state.customTemplate = await readJson<TemplateJson>(e.target as HTMLInputElement);
+    await refreshCustomEngine();
   };
   ($("#f-config") as HTMLInputElement).onchange = async (e) => {
     state.customConfig = await readJson<Record<string, unknown>>(e.target as HTMLInputElement);
+    await refreshCustomEngine();
   };
   ($("#f-evaluation") as HTMLInputElement).onchange = async (e) => {
     state.customEvaluation = await readJson<EvaluationJson>(e.target as HTMLInputElement);
+    await refreshCustomEngine();
   };
   ($("#f-marker") as HTMLInputElement).onchange = async (e) => {
     state.customMarker = (e.target as HTMLInputElement).files?.[0];
+    await refreshCustomEngine();
   };
 
   const setImage = async (file: File | undefined) => {
@@ -503,6 +517,7 @@ E) Saturno`;
         await buildCustomEngine();
       } catch (error) {
         status((error as Error).message, "err");
+        return;
       }
     }
   };

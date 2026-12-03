@@ -1,0 +1,37 @@
+{
+  "source_type": "custom",
+  "options": {
+    "questions_in_order": [
+      "q1",
+      "q2",
+      "q3",
+      "q4",
+      "q5",
+      "q6",
+      "q7",
+      "q8",
+      "q9",
+      "q10"
+    ],
+    "answers_in_order": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "F",
+      "B",
+      "D",
+      "B",
+      "C",
+      "C"
+    ],
+    "should_explain_scoring": true
+  },
+  "marking_schemes": {
+    "DEFAULT": {
+      "correct": 1,
+      "incorrect": 0,
+      "unmarked": 0
+    }
+  }
+}

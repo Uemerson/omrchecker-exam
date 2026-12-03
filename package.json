@@ -15,8 +15,9 @@
     "typecheck": "tsc --noEmit",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:exam": "node scripts/exam-smoke.mjs",
-    "test": "npm run test:browser && npm run test:exam",
-    "fixtures": "node scripts/make-fixtures.mjs"
+    "test": "npm run test:browser && npm run test:exam && npm run test:fixtures",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "test:fixtures": "node scripts/test-fixtures.mjs"
   },
   "dependencies": {
     "@techstark/opencv-js": "4.12.0-release.1",
