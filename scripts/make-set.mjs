@@ -28,7 +28,7 @@ const PAGE_INSET = 42;
 const BUBBLE = 10;
 const GAP = 3.5;
 
-const keyText = readFileSync(join(OUT_DIR, "gabarito.txt"), "utf8").trim();
+const keyText = readFileSync(join(OUT_DIR, "answer-key.txt"), "utf8").trim();
 const answers = keyText.split(/[,\s]+/).filter(Boolean);
 const total = answers.length;
 
@@ -80,7 +80,7 @@ function partialShare() {
 
 const variants = [
   { name: "100", label: "100% (todas corretas)", marked: answers, expected: total },
-  { name: "parcial", label: "parcial aleatório (~50% respondido)", marked: partialShare(), expected: null },
+  { name: "partial", label: "parcial aleatório (~50% respondido)", marked: partialShare(), expected: null },
   { name: "10", label: "10% de acertos", marked: fixedShare(Math.round(total * 0.1)), expected: Math.round(total * 0.1) },
   { name: "30", label: "30% de acertos", marked: fixedShare(Math.round(total * 0.3)), expected: Math.round(total * 0.3) },
 ];
@@ -176,7 +176,7 @@ try {
 
   const sheetCount = generated.sheets;
   const dir = mkdtempSync(join(tmpdir(), "omr-set-"));
-  const pdfPath = join(OUT_DIR, "prova.pdf");
+  const pdfPath = join(OUT_DIR, "exam.pdf");
   writeFileSync(pdfPath, Buffer.from(generated.pdfBase64, "base64"));
 
   const info = execFileSync("pdfinfo", [pdfPath]).toString();
@@ -192,7 +192,7 @@ try {
     return join(dir, name);
   });
 
-  console.log(`prova.pdf: ${pages} páginas, ${total} questões, ${sheetCount} folha(s)`);
+  console.log(`exam.pdf: ${pages} páginas, ${total} questões, ${sheetCount} folha(s)`);
   console.log(`gabarito: ${keyText.slice(0, 80)}${keyText.length > 80 ? "…" : ""}`);
 
   const readmeRows = [];
@@ -204,8 +204,8 @@ try {
       const start = layout.start;
       const slice = variant.marked.slice(start, start + layout.count);
       const name = sheetCount > 1
-        ? `cartao-${variant.name}-folha-${s + 1}.png`
-        : `cartao-${variant.name}.png`;
+        ? `sheet-${variant.name}-${s + 1}.png`
+        : `sheet-${variant.name}.png`;
       const outPath = join(OUT_DIR, name);
       await fillSheet(layout, blankSheets[s], outPath, start, slice);
       outputs.push(name);
@@ -231,19 +231,19 @@ try {
 
   writeFileSync(
     join(OUT_DIR, "README.md"),
-    `# Cartões de teste (${total} questões, ${sheetCount} folha(s))
+    `# Answer-sheet fixtures (${total} questions, ${sheetCount} sheet(s))
 
-Gerado por \`npm run fixtures:set\` a partir de \`gabarito.txt\`.
+Gerado pelos scripts de fixtures a partir de \`answer-key.txt\`.
 
 | Arquivos | Preenchimento | Nota esperada |
 |---|---|---|
 ${readmeRows.join("\n")}
-| \`prova.pdf\` | prova + cartões em branco | — |
+| \`exam.pdf\` | prova + cartões em branco | — |
 
 ## Como corrigir
 
 1. Aba **2 · Corrigir cartão**.
-2. Cole o gabarito de \`gabarito.txt\`.
+2. Cole o gabarito de \`answer-key.txt\`.
 3. Escolha a **folha** no seletor.
 4. Envie o PNG e clique em **Processar**. O total é somado entre as folhas.
 `,

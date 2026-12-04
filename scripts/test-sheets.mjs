@@ -13,7 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const PORT = 4188;
-const KEY = readFileSync("tests/gabarito.txt", "utf8").trim();
+const KEY = readFileSync("tests/single-sheet/answer-key.txt", "utf8").trim();
 const TOTAL = KEY.split(/[,\s]+/).filter(Boolean).length;
 
 const server = spawn("python3", ["-m", "http.server", String(PORT), "--directory", "dist"], {
@@ -62,9 +62,9 @@ try {
   console.log(`gabarito com ${TOTAL} questões`);
 
   const cases = [
-    { file: "tests/cartao-100.png", expected: TOTAL },
-    { file: "tests/cartao-30.png", expected: Math.round(TOTAL * 0.3) },
-    { file: "tests/cartao-10.png", expected: Math.round(TOTAL * 0.1) },
+    { file: "tests/single-sheet/sheet-100.png", expected: TOTAL },
+    { file: "tests/single-sheet/sheet-30.png", expected: Math.round(TOTAL * 0.3) },
+    { file: "tests/single-sheet/sheet-10.png", expected: Math.round(TOTAL * 0.1) },
   ];
 
   for (const item of cases) {
@@ -77,14 +77,14 @@ try {
 
   // Max score scales the whole exam.
   await page.fill("#max-score", "100");
-  const full = await processImage("tests/cartao-100.png");
+  const full = await processImage("tests/single-sheet/sheet-100.png");
   console.log(`nota máxima 100 (100%) → ${full.score}`);
   if (full.score !== 100) failures.push(`nota máxima 100/100%: esperado 100, obtido ${full.score}`);
-  const ten = await processImage("tests/cartao-10.png");
+  const ten = await processImage("tests/single-sheet/sheet-10.png");
   console.log(`nota máxima 100 (10%) → ${ten.score}`);
   if (ten.score !== 10) failures.push(`nota máxima 100/10%: esperado 10, obtido ${ten.score}`);
   await page.fill("#max-score", "");
-  const backToDefault = await processImage("tests/cartao-100.png");
+  const backToDefault = await processImage("tests/single-sheet/sheet-100.png");
   console.log(`sem nota máxima → ${backToDefault.score}`);
   if (backToDefault.score !== TOTAL) failures.push(`sem nota máxima: esperado ${TOTAL}, obtido ${backToDefault.score}`);
 
@@ -94,7 +94,7 @@ try {
   const restored = (await page.inputValue("#key-input")).replace(/\s/g, "");
   if (restored !== KEY.replace(/\s/g, "")) failures.push("gabarito não restaurado após reload");
   await page.locator('[data-tab="correct"]').click();
-  const afterReload = await processImage("tests/cartao-100.png");
+  const afterReload = await processImage("tests/single-sheet/sheet-100.png");
   console.log(`após reload → ${afterReload.score}`);
   if (afterReload.score !== TOTAL) failures.push(`após reload: esperado ${TOTAL}, obtido ${afterReload.score}`);
 

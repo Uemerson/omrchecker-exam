@@ -16,7 +16,7 @@ npm run test:browser
 O app tem duas abas:
 
 - **1 · Gerar prova** — escreve a prova e baixa o PDF (questões + cartão-resposta).
-- **2 · Corrigir cartão** — envia a foto do cartão e devolve as respostas e a nota.
+- **2 · Corrigir gabarito** — envia a foto do cartão e devolve as respostas e a nota.
 
 O corretor precisa do gabarito: ele define quantas questões ler e quais são as respostas
 corretas. O cartão tem layout fixo (5 bolhas A–E por questão), então o app monta o template
@@ -83,14 +83,14 @@ D) 64
 - O cartão usa sempre 5 bolhas (A–E) por questão; questões com menos alternativas simplesmente
   deixam as últimas bolhas sem uso. Máximo de 5 alternativas por questão.
 - O gabarito gerado aparece em um campo copiável logo abaixo do botão, e também é preenchido
-  automaticamente na aba **2 · Corrigir cartão** (formato `ACE,B,C,...`).
+  automaticamente na aba **2 · Corrigir gabarito** (formato `ACE,B,C,...`).
 - Se alguma questão ficar sem `! CORRETAS:`, o gabarito mostra `?` no lugar e avisa quais questões faltam.
 
 O PDF sai com as questões paginadas em duas colunas e, ao final, um cartão-resposta em branco. Cada cartão tem 4 marcadores de canto, **2 a 8 alternativas por questão**
 (definido por cada questão, sem configuração) e capacidade para **100 questões em 2 colunas** ou **150 em 3 colunas** (o layout troca sozinho).
 
 O cartão-resposta termina com 4 marcadores de canto e uma grade de **5 bolhas por questão**
-(A–E). Na aba **2 · Corrigir cartão**:
+(A–E). Na aba **2 · Corrigir gabarito**:
 
 1. cole o gabarito (`A,C,ACE,...`) — ele define o número de questões;
 2. (opcional) informe a **nota máxima** — em branco, vale 1 ponto por questão;
@@ -105,38 +105,38 @@ O leitor monta o template a partir do gabarito e amostra as bolhas do cartão.
 ## Cartões de teste (`tests/`)
 
 ```bash
-npm run fixtures:set   # regenera os cartões a partir de tests/gabarito.txt
+npm run fixtures:set   # regenera os cartões a partir de tests/single-sheet/answer-key.txt
 npm run test:sheets    # lê os cartões pelo motor e confere as notas
 ```
 
-`tests/gabarito.txt` tem 250 questões (respostas simples e múltiplas). A partir dele são gerados:
+`tests/single-sheet/answer-key.txt` tem 250 questões (respostas simples e múltiplas). A partir dele são gerados:
 
 | Arquivo | Preenchimento | Nota |
 |---|---|---|
-| `cartao-100.png` | todas corretas | 250 |
-| `cartao-parcial.png` | ~50% respondido aleatoriamente | aleatória (ex.: 7) |
-| `cartao-10.png` | 10% de acertos | 25 |
-| `cartao-30.png` | 30% de acertos | 75 |
-| `prova.pdf` | prova + cartão-resposta em branco | — |
+| `sheet-100.png` | todas corretas | 250 |
+| `sheet-partial.png` | ~50% respondido aleatoriamente | aleatória (ex.: 7) |
+| `sheet-10.png` | 10% de acertos | 25 |
+| `sheet-30.png` | 30% de acertos | 75 |
+| `exam.pdf` | prova + cartão-resposta em branco | — |
 
 Os PNGs saem a 200 DPI (simulando uma digitalização) e podem ser enviados direto no corretor.
 O cartão usa 5 colunas — 250 questões por folha. Acima disso o gerador cria várias folhas
 automaticamente; o teste `npm run test:multisheet` cobre o caso de 260 questões (2 folhas).
 
-### Prova de 2.095 questões (`tests/multifolha/`)
+### Prova de 2.095 questões (`tests/multi-sheet/`)
 
 ```bash
-npm run fixtures:multifolha
+npm run fixtures:multi-sheet
 ```
 
 Gera **9 folhas** de cartão e 4 preenchimentos (36 PNGs + PDF), validando a soma das notas:
 
 | Variante | Nota |
 |---|---|
-| `cartao-100-folha-1..9.png` | 2095 |
-| `cartao-10-folha-1..9.png` | 210 |
-| `cartao-30-folha-1..9.png` | 629 |
-| `cartao-parcial-folha-1..9.png` | aleatória (ex.: 45) |
+| `sheet-100-1..9.png` | 2095 |
+| `sheet-10-1..9.png` | 210 |
+| `sheet-30-1..9.png` | 629 |
+| `sheet-partial-1..9.png` | aleatória (ex.: 45) |
 
 ## Uso como biblioteca
 

@@ -165,7 +165,7 @@ try {
   await page.evaluate(() => {
     window.__result = undefined;
   });
-  await page.setInputFiles("#f-image", "tests/cartao-100.png");
+  await page.setInputFiles("#f-image", "tests/single-sheet/sheet-100.png");
   await sleep(300);
   await page.locator("#run").click();
   await page.waitForFunction(

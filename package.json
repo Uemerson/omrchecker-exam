@@ -16,11 +16,11 @@
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:exam": "node scripts/exam-smoke.mjs",
     "test": "npm run test:browser && npm run test:exam && npm run test:sheets && npm run test:multisheet && npm run test:camera",
-    "fixtures:set": "node scripts/make-set.mjs",
+    "fixtures:set": "node scripts/make-set.mjs tests/single-sheet",
     "test:camera": "node scripts/test-camera.mjs",
     "test:sheets": "node scripts/test-sheets.mjs",
     "test:multisheet": "node scripts/test-multisheet.mjs",
-    "fixtures:multifolha": "node scripts/make-set.mjs tests/multifolha"
+    "fixtures:multi-sheet": "node scripts/make-set.mjs tests/multi-sheet"
   },
   "dependencies": {
     "@techstark/opencv-js": "4.12.0-release.1",

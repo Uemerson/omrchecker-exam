@@ -687,7 +687,7 @@ function buildUi() {
   app.innerHTML = `
     <nav class="tabs">
       <button class="tab active" data-tab="generate">1 · Gerar prova</button>
-      <button class="tab" data-tab="correct">2 · Corrigir cartão</button>
+      <button class="tab" data-tab="correct">2 · Corrigir gabarito</button>
     </nav>
     <main>
       <section class="tab-panel" id="panel-generate">
@@ -709,7 +709,7 @@ function buildUi() {
             <button id="exam-generate">Gerar PDF</button>
           </div>
           <div id="gabarito-box" class="hidden">
-            <label class="field">Gabarito gerado (copie para a aba “Corrigir cartão”)
+            <label class="field">Gabarito gerado (copie para a aba “Corrigir gabarito”)
               <textarea id="gabarito-out" rows="2" spellcheck="false"></textarea>
             </label>
             <div class="row">
